@@ -62,4 +62,18 @@ if [ "${#defines[@]}" -eq 0 ]; then
   exit 1
 fi
 
-exec flutter "$@" "${defines[@]}"
+# VS Code の PATH には、シェルの設定で mise が足した flutter が入っていないことがある
+# flutter が見つからないときは、mise 経由で .mise.toml の flutter を使う
+if command -v flutter > /dev/null; then
+  exec flutter "$@" "${defines[@]}"
+fi
+mise_bin="$(command -v mise || true)"
+# mise の公式インストーラーの置き場所。PATH に入っていなくても探す
+if [ -z "$mise_bin" ] && [ -x "$HOME/.local/bin/mise" ]; then
+  mise_bin="$HOME/.local/bin/mise"
+fi
+if [ -n "$mise_bin" ]; then
+  exec "$mise_bin" exec -- flutter "$@" "${defines[@]}"
+fi
+echo "error: flutter が見つかりません (mise install で入れるか、flutter を PATH に追加してください)" >&2
+exit 1

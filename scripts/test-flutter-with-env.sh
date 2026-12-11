@@ -148,6 +148,54 @@ else
   failures=$((failures + 1))
 fi
 
+# flutter が PATH にないときは mise 経由で起動する
+# システムの PATH に flutter や mise があると確かめられないので、そのときは飛ばす
+BASE_PATH="/usr/bin:/bin"
+if PATH="$BASE_PATH" command -v flutter > /dev/null || PATH="$BASE_PATH" command -v mise > /dev/null; then
+  echo "skip: flutter が PATH にないとき (システムに flutter か mise がある)"
+else
+  mkdir -p "$WORK_DIR/mise-bin" "$WORK_DIR/home/.local/bin"
+  # 偽の mise: 受け取った引数を1行ずつ出力する
+  cat > "$WORK_DIR/mise-bin/mise" << 'EOF'
+#!/bin/bash
+printf '%s\n' "$@"
+EOF
+  chmod +x "$WORK_DIR/mise-bin/mise"
+  printf 'A=1\n' > "$ENV_FILE"
+
+  status=0
+  output="$(HOME="$WORK_DIR/home" PATH="$WORK_DIR/mise-bin:$BASE_PATH" "$WORK_DIR/scripts/flutter-with-env.sh" run 2>&1)" || status=$?
+  if [ "$status" -eq 0 ] && [ "$output" == "$(printf 'exec\n--\nflutter\nrun\n--dart-define=A=1')" ]; then
+    echo "ok: flutter がなければ PATH の mise 経由で起動する"
+  else
+    echo "FAIL: flutter がなければ PATH の mise 経由で起動する"
+    printf '%s\n' "$output" | sed 's/^/    /'
+    failures=$((failures + 1))
+  fi
+
+  cp -p "$WORK_DIR/mise-bin/mise" "$WORK_DIR/home/.local/bin/mise"
+  status=0
+  output="$(HOME="$WORK_DIR/home" PATH="$BASE_PATH" "$WORK_DIR/scripts/flutter-with-env.sh" run 2>&1)" || status=$?
+  if [ "$status" -eq 0 ] && [ "$output" == "$(printf 'exec\n--\nflutter\nrun\n--dart-define=A=1')" ]; then
+    echo "ok: mise が PATH になくても ~/.local/bin の mise を使う"
+  else
+    echo "FAIL: mise が PATH になくても ~/.local/bin の mise を使う"
+    printf '%s\n' "$output" | sed 's/^/    /'
+    failures=$((failures + 1))
+  fi
+
+  rm "$WORK_DIR/home/.local/bin/mise"
+  status=0
+  output="$(HOME="$WORK_DIR/home" PATH="$BASE_PATH" "$WORK_DIR/scripts/flutter-with-env.sh" run 2>&1)" || status=$?
+  if [ "$status" -ne 0 ] && [[ "$output" == *"flutter が見つかりません"* ]] && [[ "$output" != *"--dart-define"* ]]; then
+    echo "ok: flutter も mise もなければエラー"
+  else
+    echo "FAIL: flutter も mise もなければエラー"
+    printf '%s\n' "$output" | sed 's/^/    /'
+    failures=$((failures + 1))
+  fi
+fi
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures 件失敗しました" >&2
   exit 1
