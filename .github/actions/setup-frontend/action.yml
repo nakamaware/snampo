@@ -10,8 +10,9 @@ runs:
       with:
         channel: stable
         # stable の最新を使うと、新しい Flutter が依存関係とぶつかって pub get が失敗することがある
-        # (3.50 で riverpod_generator 4.0.0+1 と解決できなくなった)。通ることを確かめた版に固定する
-        flutter-version: 3.47.9
+        # (3.50 で riverpod_generator 4.0.0+1 と解決できなくなった)。frontend/pubspec.yaml の
+        # environment.flutter に書いた版を使う
+        flutter-version-file: frontend/pubspec.yaml
         cache: true
 
     - name: Flutter pub get
