@@ -5,6 +5,9 @@ version: 0.1.1
 
 environment:
   sdk: ">=3.7.0 <4.0.0"
+  # Flutter の版はここを正とする。CI (.github/actions/setup-frontend) はこの値を読む。
+  # 変えるときは .mise.toml と codemagic.yaml も同じ版にそろえる
+  flutter: 3.47.9
 
 dependencies:
   camera: ^0.11.2

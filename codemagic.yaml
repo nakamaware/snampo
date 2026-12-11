@@ -8,7 +8,7 @@ workflows:
     integrations:
       app_store_connect: Codemagic  # Code MagicのWebサイトで設定したKeyの名前
     environment:
-      flutter: stable
+      flutter: 3.47.9  # Codemagic は pubspec.yaml を読めないので、frontend/pubspec.yaml の environment.flutter と同じ版を書く
       xcode: latest
       cocoapods: default
       ios_signing:
