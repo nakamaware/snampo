@@ -10,8 +10,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="$SCRIPT_DIR/../frontend/.env"
 
 # プロセス置換だと読み取り失敗が set -e に伝わらないので、先に変数へ読み込んで終了状態を確認する
-if ! env_content="$(cat "$ENV_FILE")"; then
-  echo "error: $ENV_FILE を読み取れませんでした" >&2
+# UTF-8 以外 (BOM つきの UTF-16 など) は iconv が失敗するので、ここで止める
+if ! env_content="$(iconv -f UTF-8 -t UTF-8 < "$ENV_FILE")"; then
+  echo "error: $ENV_FILE を読み取れないか、UTF-8 ではありません (UTF-8 で保存してください)" >&2
   exit 1
 fi
 
@@ -25,7 +26,9 @@ back_quoted_re="^\`(.*)\`$comment_re"
 unquoted_re="^([^#[:space:]]*)$ws*(#.*)?$"
 
 defines=()
+line_no=0
 while IFS= read -r line || [ -n "$line" ]; do
+  line_no=$((line_no + 1))
   # 前後の空白 (CRLF の \r を含む) を取り除き、空行とコメント行を飛ばす
   line="${line#"${line%%[![:space:]]*}"}"
   line="${line%"${line##*[![:space:]]}"}"
@@ -33,12 +36,13 @@ while IFS= read -r line || [ -n "$line" ]; do
     continue
   fi
 
+  # 値に秘密が含まれることがあるので、エラーでは行の中身を出さず行番号だけ出す
   if [[ "$line" =~ $multi_line_re ]]; then
-    echo "error: 複数行の値には対応していません: $line" >&2
+    echo "error: $ENV_FILE の $line_no 行目: 複数行の値には対応していません" >&2
     exit 1
   fi
   if ! [[ "$line" =~ $key_value_re ]]; then
-    echo "error: $ENV_FILE の行を解釈できません: $line" >&2
+    echo "error: $ENV_FILE の $line_no 行目を解釈できません" >&2
     exit 1
   fi
   key="${BASH_REMATCH[1]}"

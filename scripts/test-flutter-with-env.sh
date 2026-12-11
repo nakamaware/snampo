@@ -9,7 +9,14 @@ WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
 mkdir -p "$WORK_DIR/scripts" "$WORK_DIR/frontend" "$WORK_DIR/bin"
-cp "$SCRIPT_DIR/flutter-with-env.sh" "$WORK_DIR/scripts/"
+# VS Code の customTool はスクリプトを直接実行するので、実行権限がないと起動できない
+# (権限がないまま進むと名前付きパイプのテストが止まるので、先に確かめる)
+if [ ! -x "$SCRIPT_DIR/flutter-with-env.sh" ]; then
+  echo "FAIL: scripts/flutter-with-env.sh に実行権限がありません (git update-index --chmod=+x で付ける)" >&2
+  exit 1
+fi
+# customTool と同じく直接実行するので、実行権限ごとコピーする
+cp -p "$SCRIPT_DIR/flutter-with-env.sh" "$WORK_DIR/scripts/"
 ENV_FILE="$WORK_DIR/frontend/.env"
 
 # 偽の flutter: 受け取った引数を1行ずつ出力する
@@ -25,7 +32,7 @@ status=0
 
 run_wrapper() {
   status=0
-  output="$(PATH="$WORK_DIR/bin:$PATH" bash "$WORK_DIR/scripts/flutter-with-env.sh" "$@" 2>&1)" || status=$?
+  output="$(PATH="$WORK_DIR/bin:$PATH" "$WORK_DIR/scripts/flutter-with-env.sh" "$@" 2>&1)" || status=$?
 }
 
 # $1: テスト名, $2: .env の中身, $3: 期待する flutter の引数（改行区切り）
@@ -119,6 +126,27 @@ expect_failure ".env がない"
 expect_failure "定義が1つもない" '# only comment\n\n'
 expect_failure "解釈できない行" 'export FOO=bar\n'
 expect_failure "複数行の値" 'KEY="""\nline\n"""\n'
+expect_failure "UTF-16 (BOM つき)" '\xff\xfeA\x00=\x001\x00\n\x00'
+
+# 解釈できない行があっても、エラーに値 (秘密) を出さない
+printf 'A=1\nexport SECRET_KEY=do-not-print\n' > "$ENV_FILE"
+run_wrapper run
+if [ "$status" -ne 0 ] && [[ "$output" != *"do-not-print"* ]] && [[ "$output" == *"2 行目"* ]]; then
+  echo "ok: エラーに値を出さない"
+else
+  echo "FAIL: エラーに値を出さない"
+  printf '%s\n' "$output" | sed 's/^/    /'
+  failures=$((failures + 1))
+fi
+printf 'SECRET_KEY="""do-not-print\nline\n"""\n' > "$ENV_FILE"
+run_wrapper run
+if [ "$status" -ne 0 ] && [[ "$output" != *"do-not-print"* ]]; then
+  echo "ok: 複数行の値のエラーに値を出さない"
+else
+  echo "FAIL: 複数行の値のエラーに値を出さない"
+  printf '%s\n' "$output" | sed 's/^/    /'
+  failures=$((failures + 1))
+fi
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures 件失敗しました" >&2
