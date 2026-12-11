@@ -3,7 +3,8 @@ language: ja-JP
 reviews:
   request_changes_workflow: true
   auto_review:
-    enabled: true
+    # cubic を試している間は自動レビューを止める。必要な PR では @coderabbitai review で呼べる
+    enabled: false
     base_branches:
       - ".*"
 code_generation:
