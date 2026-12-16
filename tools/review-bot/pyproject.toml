@@ -1,0 +1,56 @@
+[project]
+name = "snampo-review-bot"
+version = "0.1.0"
+description = "スナんぽ の PR を読んで指摘を返すレビューボット"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.128.0",
+    "uvicorn[standard]>=0.40.0",
+    "requests>=2.32.5",
+    "pyjwt[crypto]>=2.10.1",
+    "pyyaml>=6.0.2",
+    "google-genai>=1.0.0",
+]
+
+[project.optional-dependencies]
+# Cloud Run で動かすときだけ入れる
+gcp = ["google-cloud-tasks>=2.19.0", "google-cloud-firestore>=2.20.0"]
+
+[project.scripts]
+review-bot = "review_bot.main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/review_bot"]
+
+[dependency-groups]
+dev = ["ruff>=0.14.10", "pytest>=9.0.3", "httpx>=0.28.1"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+exclude = [".git", ".venv", "__pycache__", "build", "dist"]
+
+[tool.ruff.lint]
+# backend と同じ規則にそろえる
+select = [
+    "E", "W", "F", "B", "SIM", "RET", "PIE", "I", "N", "UP", "PTH",
+    "PERF", "C4", "S", "LOG", "ANN", "D", "RUF",
+]
+ignore = ["D100", "D104", "D107", "D400", "D401", "D403", "D413", "D415"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["review_bot"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["D101", "D102", "D107", "ANN204", "ANN401", "S101", "N802", "D103", "ANN001", "ANN201", "ANN202", "S105", "S106"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"

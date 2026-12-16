@@ -1,0 +1,30 @@
+# レビューボットの決まり。既定ブランチのものだけが使われる (PR の中の変更は効かない)。
+# 人の確認が要るパス。ここに当たるファイルを変えた PR は、本番では人に回す。
+risky_paths:
+  - ".github/**"
+  - "tools/review-bot/**"
+  - "terraform/**"
+  - "functions/**"
+  - "**/auth/**"
+  - "**/*secret*"
+  - "**/.env*"
+  - "**/migrations/**"
+  - "**/firestore.rules"
+  - "**/storage.rules"
+  - "**/Dockerfile"
+  - "backend/app/config.py"
+# これより大きい差分は自動では判定しない
+max_changed_lines: 1500
+max_files: 60
+# 書き込み権限のない人の PR を AI に読ませるか (公開リポジトリなので既定は読ませない)
+review_outsiders: false
+# 差分の数と AI に渡す中身から外すファイル
+ignore_paths:
+  - "**/*.lock"
+  - "**/uv.lock"
+  - "**/pubspec.lock"
+  - "**/*.g.dart"
+  - "**/*.freezed.dart"
+  - "packages/snampo_api/**"
+trusted_bots:
+  - "dependabot[bot]"
