@@ -27,3 +27,17 @@ ignore_paths:
   - "packages/snampo_api/**"
 trusted_bots:
   - "dependabot[bot]"
+# comment: 判定にかかわらずコメントだけを返す (試しの間)。enforce: 承認と変更の依頼を本当に出す
+mode: comment
+request_changes: true
+dependabot:
+  # CI が通ったら承認する上げ幅。ほかは人に回す
+  approve: [patch, minor]
+ci:
+  required: true
+learning:
+  # 学びノートの issue の番号。0 の間は学ばない
+  issue: 0
+  apply: immediate
+# 画像などの中身を読めないファイルがあるとき。human: 人に回す
+unreadable_files: human
