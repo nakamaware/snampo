@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:snampo/core/domain/coordinate.dart';
@@ -70,7 +73,8 @@ class RadiusSlider extends StatelessWidget {
 
 /// 目的地 (目的地指定モード) を地図で選ぶ
 ///
-/// 選んだ目的地にピンを表示する。[onPick] が null なら閲覧のみ。
+/// 選んだ目的地にピンを表示する。[onPick] が null なら閲覧のみで、目的地が変わると
+/// (協力プレイのホストが選び直したなど) 拡大率を保ったまま中心を移す。
 class DestinationMap extends HookConsumerWidget {
   /// [DestinationMap] を作成する
   const DestinationMap({
@@ -95,7 +99,20 @@ class DestinationMap extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentPosition = useCurrentPosition(ref);
+    final mapController = useRef<GoogleMapController?>(null);
     final pin = destination;
+    final onPick = this.onPick;
+    useEffect(() {
+      // 選ぶ側は、見ていた場所と拡大率のまま選び直せるよう動かさない
+      if (onPick == null && pin != null) {
+        unawaited(
+          mapController.value?.animateCamera(
+            CameraUpdate.newLatLng(LatLng(pin.latitude, pin.longitude)),
+          ),
+        );
+      }
+      return null;
+    }, [pin]);
     if (pin == null && currentPosition.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -106,12 +123,11 @@ class DestinationMap extends HookConsumerWidget {
                   data: (c) => LatLng(c.latitude, c.longitude),
                 ) ??
                 _defaultPosition;
-    final onPick = this.onPick;
 
     return RepaintBoundary(
       child: GoogleMap(
-        key: ValueKey('map_${initial.latitude}_${initial.longitude}'),
         initialCameraPosition: CameraPosition(target: initial, zoom: 14),
+        onMapCreated: (controller) => mapController.value = controller,
         onTap:
             onPick == null
                 ? null
