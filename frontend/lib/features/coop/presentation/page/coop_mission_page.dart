@@ -78,13 +78,30 @@ class _CoopMissionPageExtension extends MissionPageExtension {
     final myUid = ref.read(coopSessionStoreProvider).value?.uid;
     final uid = checkpoint?.discovererUid;
     if (uid == null || uid == myUid) return null;
-    final name = _discovererName(
-      checkpoint,
-      myUid: myUid,
-      members: ref.read(coopMembersProvider(roomCode)).value,
-    );
-    return '先に$nameさんが発見しました';
+    return '先に${_readDiscovererName(ref, checkpoint)}さんが発見しました';
   }
+
+  /// 先を越されたスポットの、発見者の結果画面を開く
+  @override
+  Future<void> onCaptureBlocked(
+    BuildContext context,
+    WidgetRef ref, {
+    required int index,
+  }) => CoopMissionEffects.openBlockedSpot(
+    context,
+    ref,
+    roomCode: roomCode,
+    spotIndex: index,
+    discovererNameOf: (checkpoint) => _readDiscovererName(ref, checkpoint),
+  );
+
+  /// 発見者の表示名 (build の外で使う)
+  String? _readDiscovererName(WidgetRef ref, CheckpointProgress? checkpoint) =>
+      _discovererName(
+        checkpoint,
+        myUid: ref.read(coopSessionStoreProvider).value?.uid,
+        members: ref.read(coopMembersProvider(roomCode)).value,
+      );
 
   String? _discovererName(
     CheckpointProgress? checkpoint, {

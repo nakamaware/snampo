@@ -9,6 +9,7 @@ import 'package:snampo/core/domain/room_code.dart';
 import 'package:snampo/features/coop/domain/entity/room.dart';
 import 'package:snampo/features/coop/presentation/store/coop_mission_store.dart';
 import 'package:snampo/features/coop/presentation/store/coop_room_streams.dart';
+import 'package:snampo/features/mission/domain/entity/mission_progress_entity.dart';
 import 'package:snampo/features/mission/presentation/page/spot_result_page.dart';
 import 'package:snampo/features/mission/presentation/store/mission_progress_store.dart';
 import 'package:snampo/features/mission/presentation/store/persisted_mission_provider.dart';
@@ -85,6 +86,45 @@ class CoopMissionEffects extends HookConsumerWidget {
       discovererDisplayName: discovererDisplayName,
       closeLabel: closeLabel,
     );
+  }
+
+  /// カメラ画面を開いている間に先を越されたスポットの結果画面を開き、閉じるまで待つ
+  ///
+  /// カメラ画面を閉じた直後 (Mission 画面が前面に戻る前) に呼ぶ。
+  static Future<void> openBlockedSpot(
+    BuildContext context,
+    WidgetRef ref, {
+    required RoomCode roomCode,
+    required int spotIndex,
+    required String? Function(CheckpointProgress checkpoint) discovererNameOf,
+  }) async {
+    final checkpoints =
+        ref
+            .read(missionProgressStoreProvider(MissionSessionKind.coop))
+            .value
+            ?.checkpoints ??
+        const [];
+    final checkpoint =
+        spotIndex < checkpoints.length ? checkpoints[spotIndex] : null;
+    if (checkpoint == null) return;
+    final state = ref.read(coopMissionStoreProvider(roomCode));
+    if (checkpoints.every((c) => c?.hasResult ?? false) &&
+        (state.finalDiscovery?.spotIndex ?? spotIndex) == spotIndex) {
+      // 最後のスポットは _onFinished が開き、閉じたら結果画面へ移る
+      return;
+    }
+    if (checkpoint.discovererThumbPath == null &&
+        state.discovery?.spotIndex != spotIndex) {
+      // サムネの取得中に開くと、写真のないまま変わらない。取得を試し終えたら
+      // _openDiscoveredSpot が開く
+      return;
+    }
+    final args = _spotResultArgs(
+      ref,
+      spotIndex,
+      discovererDisplayName: discovererNameOf(checkpoint),
+    );
+    if (args != null) await context.push<void>('/spot-result', extra: args);
   }
 
   /// スポットの結果画面を開き、閉じるまで待つ
