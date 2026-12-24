@@ -144,7 +144,8 @@ class DestinationMap extends HookConsumerWidget {
               position: LatLng(pin.latitude, pin.longitude),
             ),
         },
-        myLocationEnabled: true, // 現在位置を表示
+        // 位置情報の許可がないまま有効にすると、エラーになる端末がある
+        myLocationEnabled: currentPosition.hasValue,
         tiltGesturesEnabled: false, // 傾きの変更を禁止
         gestureRecognizers:
             insideScrollable
