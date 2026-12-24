@@ -4,6 +4,7 @@ import 'package:snampo/core/domain/radius.dart';
 import 'package:snampo/features/mission/application/interface/location_service.dart';
 import 'package:snampo/features/mission/application/interface/mission_repository.dart';
 import 'package:snampo/features/mission/application/usecase/create_random_mission_use_case.dart';
+import 'package:snampo/features/mission/domain/entity/mission_entity.dart';
 
 class _NoLocation implements ILocationService {
   @override
@@ -17,6 +18,19 @@ class _UnusedRepository implements IMissionRepository {
       throw StateError('現在地がないので呼ばれない');
 }
 
+class _Location implements ILocationService {
+  @override
+  Future<Coordinate> getCurrentPosition() async =>
+      Coordinate(latitude: 35, longitude: 139);
+}
+
+class _FailingRepository implements IMissionRepository {
+  Future<MissionEntity> failInRepository() async => throw StateError('通信できない');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => failInRepository();
+}
+
 void main() {
   test('現在地を取得できなければ、LocationUnavailableException をそのまま投げる', () {
     final useCase = CreateRandomMissionUseCase(
@@ -28,5 +42,20 @@ void main() {
       () => useCase(Radius(meters: 500)),
       throwsA(isA<LocationUnavailableException>()),
     );
+  });
+
+  test('取得に失敗したら、失敗した場所が分かるスタックトレースを残す', () async {
+    final useCase = CreateRandomMissionUseCase(
+      _Location(),
+      _FailingRepository(),
+    );
+
+    try {
+      await useCase(Radius(meters: 500));
+      fail('例外になるはず');
+    } on Exception catch (e, stackTrace) {
+      expect('$e', contains('通信できない'));
+      expect('$stackTrace', contains('failInRepository'));
+    }
   });
 }
