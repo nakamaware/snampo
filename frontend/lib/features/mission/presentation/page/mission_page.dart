@@ -21,6 +21,7 @@ import 'package:snampo/features/mission/presentation/component/map_top_bar.dart'
 import 'package:snampo/features/mission/presentation/component/mission_error_view.dart';
 import 'package:snampo/features/mission/presentation/component/mission_loading_view.dart';
 import 'package:snampo/features/mission/presentation/component/mission_spot_sheet.dart';
+import 'package:snampo/features/mission/presentation/component/solo_mission_menu.dart';
 import 'package:snampo/features/mission/presentation/component/suspend_mission_pop_scope.dart';
 import 'package:snampo/features/mission/presentation/page/camera_page.dart';
 import 'package:snampo/features/mission/presentation/page/spot_result_page.dart';
@@ -146,7 +147,11 @@ class MissionPage extends HookConsumerWidget {
             body: Stack(
               children: [
                 extension?.wrapBody(context, body) ?? body,
-                MapTopBar(actions: extension?.topActions(context) ?? const []),
+                MapTopBar(
+                  actions:
+                      extension?.topActions(context) ??
+                      [_SoloMissionActions(mission: missionInfo)],
+                ),
               ],
             ),
           ),
@@ -359,34 +364,7 @@ class SnapView extends HookConsumerWidget {
     Future<void> showPlayResult() async {
       isSubmitting.value = true;
       try {
-        final progress = await _resolveCurrentProgress(
-          ref,
-          missionInfo,
-          params.kind,
-        );
-        if (progress == null) {
-          if (context.mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('進捗情報を取得できませんでした')));
-          }
-          return;
-        }
-        try {
-          await ref
-              .read(addMissionHistoryUseCaseProvider)
-              .call(mission: missionInfo, progress: progress);
-        } on Exception {
-          if (context.mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('履歴の保存に失敗しました')));
-          }
-          return;
-        }
-        if (context.mounted) {
-          context.go('/result');
-        }
+        await _showPlayResult(context, ref, missionInfo, params.kind);
       } finally {
         if (context.mounted) {
           isSubmitting.value = false;
@@ -437,6 +415,89 @@ class SnapView extends HookConsumerWidget {
       onShowPlayResult: isSubmitting.value ? null : showPlayResult,
     );
   }
+}
+
+/// ソロのミッション画面の右上のメニュー (ゲームを途中で終了できる)
+class _SoloMissionActions extends HookConsumerWidget {
+  const _SoloMissionActions({required this.mission});
+
+  final MissionEntity mission;
+
+  static const _kind = MissionSessionKind.solo;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isEnding = useState(false);
+
+    bool hasCapture() =>
+        ref
+            .read(missionProgressStoreProvider(_kind))
+            .value
+            ?.checkpoints
+            .any((checkpoint) => checkpoint?.hasResult ?? false) ??
+        false;
+
+    Future<void> end() async {
+      isEnding.value = true;
+      try {
+        if (hasCapture()) {
+          await _showPlayResult(context, ref, mission, _kind);
+        } else {
+          await _discardAndGoHome(context, ref);
+        }
+      } finally {
+        if (context.mounted) isEnding.value = false;
+      }
+    }
+
+    return SoloMissionMenu(
+      hasCapture: hasCapture,
+      onEnd: isEnding.value ? null : end,
+    );
+  }
+
+  /// 履歴に残さず、保存したミッションと進捗を片付けてホームへ戻る
+  Future<void> _discardAndGoHome(BuildContext context, WidgetRef ref) async {
+    final persistedMission = ref.read(persistedMissionProvider(_kind).notifier);
+    try {
+      await ref
+          .read(missionProgressStoreProvider(_kind).notifier)
+          .clearProgress();
+    } finally {
+      persistedMission.clearMission();
+    }
+    if (context.mounted) context.go('/');
+  }
+}
+
+/// 履歴に保存して、プレイ全体の結果画面へ移る (保存できなければ知らせて、画面に残る)
+Future<void> _showPlayResult(
+  BuildContext context,
+  WidgetRef ref,
+  MissionEntity mission,
+  MissionSessionKind kind,
+) async {
+  void showError(String message) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  final progress = await _resolveCurrentProgress(ref, mission, kind);
+  if (progress == null) {
+    showError('進捗情報を取得できませんでした');
+    return;
+  }
+  try {
+    await ref
+        .read(addMissionHistoryUseCaseProvider)
+        .call(mission: mission, progress: progress);
+  } on Exception {
+    showError('履歴の保存に失敗しました');
+    return;
+  }
+  if (context.mounted) context.go('/result');
 }
 
 /// [spotIndex] 番目のスポットを撮影する。
