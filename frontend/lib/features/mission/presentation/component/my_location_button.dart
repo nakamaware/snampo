@@ -59,6 +59,8 @@ class MyLocationButton extends HookConsumerWidget {
           ..showSnackBar(
             SnackBar(
               content: Text(_unavailableMessage(e.reason)),
+              // ボタン付きは既定で消えず、シートを隠し続けるので、時間が経てば消す
+              persist: false,
               action: SnackBarAction(
                 label: '設定を開く',
                 onPressed: () => openSettings(e.reason),

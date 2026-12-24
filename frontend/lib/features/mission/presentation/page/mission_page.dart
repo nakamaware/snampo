@@ -322,6 +322,7 @@ class _MapViewState extends ConsumerState<MapView> {
       width: width,
       child: Scaffold(
         body: Stack(
+          fit: StackFit.expand,
           children: <Widget>[
             // 地図に触れたら、現在地ボタンの取得中の寄せをやめる
             Listener(

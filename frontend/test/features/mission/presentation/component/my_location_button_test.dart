@@ -110,5 +110,23 @@ void main() {
         expect(service.openedSettings, [reason]);
       });
     }
+
+    testWidgets('案内は時間が経てば消え、シートを隠し続けない', (tester) async {
+      final service = await _pump(tester, onLocated: (_) {});
+
+      await tester.tap(find.byTooltip('現在地'));
+      await tester.pump();
+      service.pending.completeError(
+        const LocationUnavailableException(
+          LocationUnavailableReason.serviceDisabled,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+    });
   });
 }
