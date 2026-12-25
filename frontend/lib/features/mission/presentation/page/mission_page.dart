@@ -162,7 +162,11 @@ class MissionPage extends HookConsumerWidget {
             ),
           ),
         );
-        return SuspendMissionPopScope(kind: kind, child: page);
+        return SuspendMissionPopScope(
+          kind: kind,
+          isEnding: isEnding.value,
+          child: page,
+        );
       },
       loading: () => const MissionLoadingView(),
       error: (error, stackTrace) {

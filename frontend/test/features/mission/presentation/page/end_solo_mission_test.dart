@@ -104,6 +104,10 @@ void main() {
             builder: (_, _) => const MissionPage.resume(),
           ),
           GoRoute(path: '/result', builder: (_, _) => const ResultPage()),
+          GoRoute(
+            path: '/camera',
+            builder: (_, _) => const Scaffold(body: Text('カメラ')),
+          ),
         ],
       );
       addTearDown(router.dispose);
@@ -212,6 +216,42 @@ void main() {
       expect(find.text('ゲーム終了'), findsNothing);
       await tester.pumpAndSettle(const Duration(seconds: 1));
       expect(histories.inserted, hasLength(1));
+    });
+
+    testWidgets('保存している間に戻っても、中断にならず、結果画面へ移る', (tester) async {
+      await open(tester, captured: 4, historyDelay: const Duration(seconds: 1));
+      await tester.tap(find.text('プレイ結果を見る'));
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('ミッションを中断しますか?'), findsNothing);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.byType(ResultPage), findsOneWidget);
+      expect(histories.inserted, hasLength(1));
+    });
+
+    testWidgets('保存している間は、残りのスポットを撮影できない', (tester) async {
+      await open(tester, captured: 1, historyDelay: const Duration(seconds: 1));
+      await tester.tap(find.text('ミッション'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(PageView), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      final capture = find.text('撮影する').hitTestable();
+      expect(capture, findsWidgets);
+      await selectEnd(tester);
+      await tester.tap(find.text('終了する'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.tap(capture.first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('カメラ'), findsNothing);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.byType(ResultPage), findsOneWidget);
     });
 
     testWidgets('進捗を読めなければ、知らせて、何も消さずにミッションに残る', (tester) async {
