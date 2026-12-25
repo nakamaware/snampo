@@ -308,6 +308,7 @@ class SnapView extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isSubmitting = useState(false);
     final capturingIndex = useState<int?>(null);
+    final revealRequest = useState<SpotRevealRequest?>(null);
     final missionInfo = ref.watch(missionStoreProvider(params)).value;
     final progress = ref.watch(missionProgressStoreProvider(params.kind)).value;
     // 今セッションで撮った直後の写真 (進捗に保存されるまでのあいだ使う)
@@ -400,11 +401,12 @@ class SnapView extends HookConsumerWidget {
       onLayoutChanged:
           ref.read(missionSheetLayoutStoreProvider.notifier).change,
       capturingIndex: capturingIndex.value,
+      revealRequest: revealRequest.value,
       onCapture: (index) async {
         if (capturingIndex.value != null) return;
         capturingIndex.value = index;
         try {
-          await _captureSpot(
+          final captured = await _captureSpot(
             context,
             ref,
             spotIndex: index,
@@ -413,6 +415,12 @@ class SnapView extends HookConsumerWidget {
             kind: params.kind,
             extension: extension,
           );
+          if (!captured || !context.mounted) return;
+          final next = _nextUnclearedSpot(
+            ref.read(missionProgressStoreProvider(params.kind)).value,
+            after: index,
+          );
+          if (next != null) revealRequest.value = SpotRevealRequest(next);
         } finally {
           if (context.mounted) capturingIndex.value = null;
         }
@@ -445,7 +453,9 @@ class SnapView extends HookConsumerWidget {
 /// (再開後もプレビューできる)、カメラ画面をスポットの結果画面と入れ替える。
 /// カメラ画面を開いている間に撮影できなくなったら ([MissionPageExtension.captureBlockedReason])、
 /// カメラ画面に理由を出して閉じる。
-Future<void> _captureSpot(
+///
+/// 結果画面 (撮影しなければカメラ画面) が閉じたら、撮影が確定したかを返す。
+Future<bool> _captureSpot(
   BuildContext context,
   WidgetRef ref, {
   required int spotIndex,
@@ -555,6 +565,19 @@ Future<void> _captureSpot(
     // 閉じていくカメラ画面がまだ参照していることがあるので、blockedReason は dispose しない
     progressSubscription?.close();
   }
+  return resultClosed.isCompleted;
+}
+
+/// [after] 番目のスポットの次に探す、まだクリアしていないスポット (なければ null)
+///
+/// 番号の順に探し、後ろになければ最初に戻る。
+int? _nextUnclearedSpot(MissionProgressEntity? progress, {required int after}) {
+  final checkpoints = progress?.checkpoints ?? const [];
+  for (var step = 1; step < checkpoints.length; step++) {
+    final index = (after + step) % checkpoints.length;
+    if (!(checkpoints[index]?.hasResult ?? false)) return index;
+  }
+  return null;
 }
 
 /// [missionProgressStoreProvider] から最新の進捗を取得する。

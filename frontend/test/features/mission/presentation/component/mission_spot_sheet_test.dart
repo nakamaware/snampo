@@ -29,6 +29,7 @@ Future<void> _pump(
   VoidCallback? onShowPlayResult,
   Size size = const Size(393, 852),
   bool tickerEnabled = true,
+  SpotRevealRequest? revealRequest,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -46,6 +47,7 @@ Future<void> _pump(
             onShowResult: onShowResult ?? (_) {},
             showPlayResultButton: showPlayResultButton,
             onShowPlayResult: onShowPlayResult,
+            revealRequest: revealRequest,
           ),
         ),
       ),
@@ -53,6 +55,14 @@ Future<void> _pump(
   );
   await tester.pumpAndSettle();
 }
+
+/// [label] のチップが選ばれているか
+bool _isSelected(WidgetTester tester, String label) =>
+    tester
+        .getSemantics(find.bySemanticsLabel(label))
+        .flagsCollection
+        .isSelected ==
+    Tristate.isTrue;
 
 /// 端末の振動 (HapticFeedback) を記録する
 List<String> _recordHaptics(WidgetTester tester) {
@@ -239,6 +249,35 @@ void main() {
             .isSelected,
         Tristate.isTrue,
       );
+    });
+
+    testWidgets('頼まれたスポットまで、カードなら横へめくり、リストなら縦へ動かす', (tester) async {
+      final spots = [for (var i = 0; i < 12; i++) _todo];
+      for (final layout in MissionSheetLayout.values) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _pump(tester, spots: spots, layout: layout);
+        await _open(tester);
+
+        // 2 回目は、手で隣のスポットに戻してから同じスポットを頼む
+        for (var i = 0; i < 2; i++) {
+          await tester.tap(find.bySemanticsLabel('Spot 4 未発見'));
+          await tester.pumpAndSettle();
+          expect(_isSelected(tester, 'Spot 4 未発見'), isTrue);
+
+          await _pump(
+            tester,
+            spots: spots,
+            layout: layout,
+            revealRequest: SpotRevealRequest(4),
+          );
+
+          expect(
+            _isSelected(tester, 'Spot 5 未発見'),
+            isTrue,
+            reason: '$layout の ${i + 1} 回目',
+          );
+        }
+      }
     });
 
     testWidgets('リストの位置を保ったまま、見出しの上下スワイプでシートの大きさを変える', (tester) async {
