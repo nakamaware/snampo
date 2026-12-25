@@ -41,6 +41,15 @@ if (project.hasProperty('dart-defines')) {
         }
 }
 
+def googleMapApiKey = dartDefines.GOOGLE_MAP_API_KEY?.trim()
+if (!googleMapApiKey) {
+    // 空のままだと、地図の SDK がキーなしとして例外を投げるおそれがあるので、仮の値を入れる
+    googleMapApiKey = 'GOOGLE_MAP_API_KEY_IS_NOT_SET'
+    // IDE の同期など、キーを渡さない実行もあるので、ビルドは止めない
+    // flutter は Gradle を -q で動かすので、warn では表示されない
+    logger.quiet('GOOGLE_MAP_API_KEY が設定されていないため、地図は表示されません。.env の設定を確認してください (docs/setup.md)')
+}
+
 android {
     namespace "com.nakamaware.snampo"
     compileSdkVersion 36//flutter.compileSdkVersion
@@ -68,7 +77,7 @@ android {
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
         manifestPlaceholders += [
-            googleMapApiKey: "$dartDefines.GOOGLE_MAP_API_KEY",
+            googleMapApiKey: googleMapApiKey,
         ]
     }
 
