@@ -36,19 +36,21 @@ repos:
         files: ^(backend|functions)/.*\.py$
 
   # Frontend用（Flutter/Dart） - カスタムローカルフック
+  # worktree からコミットすると、git はフックに GIT_DIR などを渡す。残すと Flutter が SDK ではなくこのリポジトリの版を読み、
+  # 自分の版を誤って失敗するので、外してから実行する
   - repo: local
     hooks:
       - id: dart-format
         name: dart format
         description: Dartコードのフォーマットチェック
-        entry: bash -c 'cd frontend && dart format --set-exit-if-changed .'
+        # frontend 全体にすると、build/ に取り込まれた依存パッケージまで整形して失敗するので、コミットするファイルだけを渡す
+        entry: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE mise exec -- dart format --set-exit-if-changed
         language: system
         files: ^frontend/.*\.dart$
-        pass_filenames: false
       - id: flutter-analyze
         name: flutter analyze
         description: Flutter/Dartの静的解析
-        entry: bash -c 'cd frontend && mise exec -- flutter analyze --no-fatal-infos'
+        entry: env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bash -c 'cd frontend && mise exec -- flutter analyze --no-fatal-infos'
         language: system
         files: ^frontend/.*\.dart$
         pass_filenames: false
