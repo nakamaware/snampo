@@ -3,6 +3,7 @@
 環境変数の読み込み、定数の定義、APIキーの管理を行います。
 """
 
+import logging
 import os
 
 from dotenv import load_dotenv
@@ -102,3 +103,35 @@ if not GOOGLE_API_KEY:
 
 # 環境 (dev または prod) を取得
 ENV = os.environ.get("ENV", "dev")
+
+# LOG_LEVEL 環境変数に指定できる値
+LOG_LEVEL_NAMES = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+
+
+def resolve_log_level(env: str, log_level_name: str | None) -> int:
+    """アプリのログレベルを決定
+
+    Args:
+        env: 環境 (dev または prod)
+        log_level_name: 上書きするログレベル名 (Noneまたは空の場合は環境ごとの既定値を使用)
+
+    Returns:
+        int: loggingモジュールのログレベル
+
+    Raises:
+        ValueError: log_level_nameが不正な場合
+    """
+    normalized_name = (log_level_name or "").strip().upper()
+    if normalized_name:
+        if normalized_name not in LOG_LEVEL_NAMES:
+            raise ValueError(
+                f"LOG_LEVEL環境変数が不正です: {log_level_name!r}。"
+                f"{', '.join(LOG_LEVEL_NAMES)} のいずれかを設定してください。"
+            )
+        return logging.getLevelNamesMapping()[normalized_name]
+
+    # NOTE: INFOのログには座標が含まれるため、dev以外ではプライバシー保護のためINFOにしない
+    return logging.DEBUG if env == "dev" else logging.WARNING
+
+
+LOG_LEVEL = resolve_log_level(ENV, os.environ.get("LOG_LEVEL"))
