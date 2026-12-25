@@ -20,9 +20,10 @@ import '../../../coop/presentation/coop_store_fakes.dart';
 
 /// 保存した進捗を記録する
 class _Histories extends FakeHistoryRepository {
-  _Histories({this.fails = false});
+  _Histories({this.fails = false, this.delay = Duration.zero});
 
   final bool fails;
+  final Duration delay;
   final inserted = <MissionProgressEntity>[];
 
   @override
@@ -31,9 +32,19 @@ class _Histories extends FakeHistoryRepository {
     required MissionEntity mission,
     required MissionProgressEntity progress,
   }) async {
+    await Future<void>.delayed(delay);
     if (fails) throw Exception('保存できない');
     inserted.add(progress);
   }
+}
+
+/// 保存した進捗を読めない
+class _UnreadableProgress extends ProgressOf {
+  _UnreadableProgress() : super(null);
+
+  @override
+  Future<MissionProgressEntity?> build(MissionSessionKind kind) async =>
+      throw Exception('読めない');
 }
 
 void main() {
@@ -45,30 +56,36 @@ void main() {
       WidgetTester tester, {
       required int captured,
       bool historyFails = false,
+      Duration historyDelay = Duration.zero,
+      bool progressFails = false,
     }) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       FakeGoogleMapsPlatform.install();
-      histories = _Histories(fails: historyFails);
+      histories = _Histories(fails: historyFails, delay: historyDelay);
       container = ProviderContainer(
+        retry: (_, _) => null,
         overrides: [
           persistedMissionProvider.overrideWith(FourSpotMission.new),
           missionProgressStoreProvider.overrideWith(
-            () => ProgressOf(
-              MissionProgressEntity(
-                startedAt: createdAt,
-                checkpoints: [
-                  for (var i = 0; i < 4; i++)
-                    i < captured
-                        ? CheckpointProgress(
-                          userPhotoPath: '$i.jpg',
-                          judgeRank: PhotoJudgeRank.good,
-                        )
-                        : null,
-                ],
-              ),
-            ),
+            () =>
+                progressFails
+                    ? _UnreadableProgress()
+                    : ProgressOf(
+                      MissionProgressEntity(
+                        startedAt: createdAt,
+                        checkpoints: [
+                          for (var i = 0; i < 4; i++)
+                            i < captured
+                                ? CheckpointProgress(
+                                  userPhotoPath: '$i.jpg',
+                                  judgeRank: PhotoJudgeRank.good,
+                                )
+                                : null,
+                        ],
+                      ),
+                    ),
           ),
           photoStorageProvider.overrideWithValue(FakePhotoStorage()),
           historyRepositoryProvider.overrideWithValue(histories),
@@ -106,11 +123,15 @@ void main() {
             .read(missionProgressStoreProvider(MissionSessionKind.solo))
             .value;
 
-    Future<void> chooseEnd(WidgetTester tester, String answer) async {
+    Future<void> selectEnd(WidgetTester tester) async {
       await tester.tap(find.byTooltip('メニュー'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('ゲーム終了'));
       await tester.pumpAndSettle();
+    }
+
+    Future<void> chooseEnd(WidgetTester tester, String answer) async {
+      await selectEnd(tester);
       expect(find.text('ゲームを終了しますか?'), findsOneWidget);
       await tester.tap(find.text(answer));
       await tester.pumpAndSettle();
@@ -164,6 +185,44 @@ void main() {
       expect(find.text('履歴の保存に失敗しました'), findsOneWidget);
       expect(find.byType(MissionPage), findsOneWidget);
       expect(savedProgress(), isNotNull);
+    });
+
+    testWidgets('メニューから終了して保存している間は、「プレイ結果を見る」でもう一度保存できない', (tester) async {
+      await open(tester, captured: 4, historyDelay: const Duration(seconds: 1));
+      await selectEnd(tester);
+      await tester.tap(find.text('終了する'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.tap(find.text('プレイ結果を見る'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      expect(find.byType(ResultPage), findsOneWidget);
+      expect(histories.inserted, hasLength(1));
+    });
+
+    testWidgets('「プレイ結果を見る」で保存している間は、メニューから終了できない', (tester) async {
+      await open(tester, captured: 4, historyDelay: const Duration(seconds: 1));
+      await tester.tap(find.text('プレイ結果を見る'));
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('メニュー'));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('ゲーム終了'), findsNothing);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(histories.inserted, hasLength(1));
+    });
+
+    testWidgets('進捗を読めなければ、知らせて、何も消さずにミッションに残る', (tester) async {
+      await open(tester, captured: 1, progressFails: true);
+
+      await selectEnd(tester);
+
+      expect(find.text('進捗を読み込めていないため、終了できません'), findsOneWidget);
+      expect(find.text('ゲームを終了しますか?'), findsNothing);
+      expect(find.byType(MissionPage), findsOneWidget);
+      expect(savedMission(), fourSpotMission);
     });
 
     testWidgets('全部撮ったあとは、これまでどおり「プレイ結果を見る」で結果画面へ移る', (tester) async {

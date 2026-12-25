@@ -11,8 +11,8 @@ class SoloMissionMenu extends StatelessWidget {
     super.key,
   });
 
-  /// 1 枚でも撮ったか (メニューを選んだ時点で確かめる)
-  final bool Function() hasCapture;
+  /// 1 枚でも撮ったか (メニューを選んだ時点で確かめる。進捗を読めていなければ null)
+  final bool? Function() hasCapture;
 
   /// ゲームを終了すると決めたとき (null なら終了している途中で、選べない)
   final VoidCallback? onEnd;
@@ -36,11 +36,18 @@ class SoloMissionMenu extends StatelessWidget {
   }
 
   Future<void> _endWithConfirm(BuildContext context) async {
+    final hasCapture = this.hasCapture();
+    if (hasCapture == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('進捗を読み込めていないため、終了できません')));
+      return;
+    }
     final confirmed = await showConfirmDialog(
       context,
       title: 'ゲームを終了しますか?',
       content:
-          hasCapture()
+          hasCapture
               ? '撮っていないスポットは未発見になります。'
               : 'まだ 1 枚も撮っていないので、履歴に残さずホームに戻ります。',
       confirmLabel: '終了する',

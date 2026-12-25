@@ -129,13 +129,14 @@ class MissionPage extends HookConsumerWidget {
 
     final extension = this.extension;
     final missionAsyncValue = ref.watch(missionStoreProvider(_params));
+    final isEnding = useState(false);
 
     return missionAsyncValue.when(
       data: (missionInfo) {
         final body = Stack(
           children: [
             MapView(currentLocation: missionInfo.departure, params: _params),
-            SnapView(params: _params, extension: extension),
+            SnapView(params: _params, isEnding: isEnding, extension: extension),
           ],
         );
         // AppBar は置かず、地図を画面いっぱいに見せる (見出しはシートの「ミッション」が兼ねる)。
@@ -150,7 +151,12 @@ class MissionPage extends HookConsumerWidget {
                 MapTopBar(
                   actions:
                       extension?.topActions(context) ??
-                      [_SoloMissionActions(mission: missionInfo)],
+                      [
+                        _SoloMissionActions(
+                          mission: missionInfo,
+                          isEnding: isEnding,
+                        ),
+                      ],
                 ),
               ],
             ),
@@ -301,17 +307,24 @@ class _MapViewState extends ConsumerState<MapView> {
 /// Mission 画面の、スポットを並べるボトムシート
 class SnapView extends HookConsumerWidget {
   /// SnapViewウィジェットのコンストラクタ
-  const SnapView({required this.params, this.extension, super.key});
+  const SnapView({
+    required this.params,
+    required this.isEnding,
+    this.extension,
+    super.key,
+  });
 
   /// ミッションストアのパラメータ
   final MissionStoreParams params;
+
+  /// ミッションを終える処理の途中か (右上のメニューと共有する)
+  final ValueNotifier<bool> isEnding;
 
   /// モード固有の部品 (ソロでは null)
   final MissionPageExtension? extension;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isSubmitting = useState(false);
     final capturingIndex = useState<int?>(null);
     final missionInfo = ref.watch(missionStoreProvider(params)).value;
     final progress = ref.watch(missionProgressStoreProvider(params.kind)).value;
@@ -362,12 +375,12 @@ class SnapView extends HookConsumerWidget {
     ];
 
     Future<void> showPlayResult() async {
-      isSubmitting.value = true;
+      isEnding.value = true;
       try {
         await _showPlayResult(context, ref, missionInfo, params.kind);
       } finally {
         if (context.mounted) {
-          isSubmitting.value = false;
+          isEnding.value = false;
         }
       }
     }
@@ -379,7 +392,7 @@ class SnapView extends HookConsumerWidget {
           ref.read(missionSheetLayoutStoreProvider.notifier).change,
       capturingIndex: capturingIndex.value,
       onCapture: (index) async {
-        if (capturingIndex.value != null) return;
+        if (isEnding.value || capturingIndex.value != null) return;
         capturingIndex.value = index;
         try {
           await _captureSpot(
@@ -412,35 +425,35 @@ class SnapView extends HookConsumerWidget {
       },
       showPlayResultButton:
           (extension?.showsResultButton ?? true) && allCompleted,
-      onShowPlayResult: isSubmitting.value ? null : showPlayResult,
+      onShowPlayResult: isEnding.value ? null : showPlayResult,
     );
   }
 }
 
 /// ソロのミッション画面の右上のメニュー (ゲームを途中で終了できる)
-class _SoloMissionActions extends HookConsumerWidget {
-  const _SoloMissionActions({required this.mission});
+class _SoloMissionActions extends ConsumerWidget {
+  const _SoloMissionActions({required this.mission, required this.isEnding});
 
   final MissionEntity mission;
+  final ValueNotifier<bool> isEnding;
 
   static const _kind = MissionSessionKind.solo;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isEnding = useState(false);
-
-    bool hasCapture() =>
-        ref
-            .read(missionProgressStoreProvider(_kind))
-            .value
-            ?.checkpoints
-            .any((checkpoint) => checkpoint?.hasResult ?? false) ??
-        false;
+    bool? hasCapture() {
+      final progress = ref.read(missionProgressStoreProvider(_kind));
+      if (!progress.hasValue) return null;
+      return progress.value?.checkpoints.any(
+            (checkpoint) => checkpoint?.hasResult ?? false,
+          ) ??
+          false;
+    }
 
     Future<void> end() async {
       isEnding.value = true;
       try {
-        if (hasCapture()) {
+        if (hasCapture() ?? true) {
           await _showPlayResult(context, ref, mission, _kind);
         } else {
           await _discardAndGoHome(context, ref);
