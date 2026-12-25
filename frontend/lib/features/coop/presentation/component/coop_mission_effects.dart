@@ -9,6 +9,7 @@ import 'package:snampo/core/domain/room_code.dart';
 import 'package:snampo/features/coop/domain/entity/room.dart';
 import 'package:snampo/features/coop/presentation/store/coop_mission_store.dart';
 import 'package:snampo/features/coop/presentation/store/coop_room_streams.dart';
+import 'package:snampo/features/mission/domain/entity/mission_progress_entity.dart';
 import 'package:snampo/features/mission/presentation/page/spot_result_page.dart';
 import 'package:snampo/features/mission/presentation/store/mission_progress_store.dart';
 import 'package:snampo/features/mission/presentation/store/persisted_mission_provider.dart';
@@ -18,6 +19,9 @@ const finalSpotCloseLabel = '結果を見る';
 
 /// 最後のスポットの結果画面を開く前に、その発見者とサムネの反映を待つ時間
 const _finalSpotSyncTimeout = Duration(seconds: 10);
+
+/// 先を越されたスポットの結果画面を開く前に、そのサムネの反映を待つ時間
+const _blockedSpotSyncTimeout = Duration(seconds: 10);
 
 /// 最後のスポットの結果画面を開くまでの段階 (まだ開いていない・待ち合わせ中・開いた)
 enum _FinalSpotPhase {
@@ -38,12 +42,20 @@ class CoopMissionEffects extends HookConsumerWidget {
   /// [CoopMissionEffects] を作成する
   const CoopMissionEffects({
     required this.roomCode,
+    required this.showingSpot,
+    required this.viewedSpots,
     required this.child,
     super.key,
   });
 
   /// ルームコード
   final RoomCode roomCode;
+
+  /// スポットの結果画面を開いているか (重ねて開かないよう、[openBlockedSpot] と共有する)
+  final ObjectRef<bool> showingSpot;
+
+  /// 自分で結果画面を開いたスポット (見終えた結果を、あとから自動でもう一度開かないため)
+  final Set<int> viewedSpots;
 
   /// 中身
   final Widget child;
@@ -87,6 +99,116 @@ class CoopMissionEffects extends HookConsumerWidget {
     );
   }
 
+  /// カメラ画面を開いている間に先を越されたスポットの結果画面を開き、閉じるまで待つ
+  ///
+  /// カメラ画面を閉じた直後 (Mission 画面が前面に戻る前) に呼ぶ。サムネの取得中なら、
+  /// 待たずに終わり、取得できてから開く。
+  static Future<void> openBlockedSpot(
+    BuildContext context,
+    WidgetRef ref, {
+    required RoomCode roomCode,
+    required int spotIndex,
+    required String? Function(CheckpointProgress checkpoint) discovererNameOf,
+    required ObjectRef<bool> showingSpot,
+    required Set<int> viewedSpots,
+  }) async {
+    final checkpoints =
+        ref
+            .read(missionProgressStoreProvider(MissionSessionKind.coop))
+            .value
+            ?.checkpoints ??
+        const [];
+    final checkpoint =
+        spotIndex < checkpoints.length ? checkpoints[spotIndex] : null;
+    if (checkpoint == null) return;
+    final state = ref.read(coopMissionStoreProvider(roomCode));
+    if (checkpoints.every((c) => c?.hasResult ?? false) &&
+        (state.finalDiscovery?.spotIndex ?? spotIndex) == spotIndex) {
+      // 最後のスポットは _onFinished が開き、閉じたら結果画面へ移る
+      return;
+    }
+    if (checkpoint.discovererThumbPath == null &&
+        state.discovery?.spotIndex != spotIndex) {
+      // サムネの取得中に開くと、写真のないまま変わらない。
+      // 終わるまで待つと、その間ほかのスポットを撮影できない
+      unawaited(
+        _openBlockedSpotWhenSynced(
+          context,
+          ref,
+          roomCode: roomCode,
+          spotIndex: spotIndex,
+          discovererName: discovererNameOf(checkpoint),
+          showingSpot: showingSpot,
+          viewedSpots: viewedSpots,
+        ),
+      );
+      return;
+    }
+    final args = _spotResultArgs(
+      ref,
+      spotIndex,
+      discovererDisplayName: discovererNameOf(checkpoint),
+    );
+    if (args != null) await _showSpotResult(context, args, showingSpot);
+  }
+
+  /// 先を越されたスポットのサムネが届いてから、その結果画面を開く
+  ///
+  /// 届かなければ [_blockedSpotSyncTimeout] で開く。その場で 1 件だけ届いた発見なら、
+  /// [_openDiscoveredSpot] に任せる。
+  static Future<void> _openBlockedSpotWhenSynced(
+    BuildContext context,
+    WidgetRef ref, {
+    required RoomCode roomCode,
+    required int spotIndex,
+    required String? discovererName,
+    required ObjectRef<bool> showingSpot,
+    required Set<int> viewedSpots,
+  }) async {
+    final opensByDiscovery = Completer<bool>();
+    void complete({required bool byDiscovery}) {
+      if (!opensByDiscovery.isCompleted) opensByDiscovery.complete(byDiscovery);
+    }
+
+    final subscriptions = [
+      ref.listenManual(
+        coopMissionStoreProvider(roomCode).select((s) => s.discovery),
+        (_, discovery) {
+          if (discovery?.spotIndex == spotIndex) complete(byDiscovery: true);
+        },
+      ),
+      ref.listenManual(missionProgressStoreProvider(MissionSessionKind.coop), (
+        _,
+        next,
+      ) {
+        final thumbPath =
+            next.value?.checkpoints
+                .elementAtOrNull(spotIndex)
+                ?.discovererThumbPath;
+        if (thumbPath != null) complete(byDiscovery: false);
+      }),
+    ];
+    final isHandled = await opensByDiscovery.future.timeout(
+      _blockedSpotSyncTimeout,
+      onTimeout: () => false,
+    );
+    for (final subscription in subscriptions) {
+      subscription.close();
+    }
+    if (isHandled ||
+        viewedSpots.contains(spotIndex) ||
+        !context.mounted ||
+        !_canShowSpotResult(context, showingSpot)) {
+      return;
+    }
+    final args = _spotResultArgs(
+      ref,
+      spotIndex,
+      discovererDisplayName: discovererName,
+    );
+    if (args != null) await _showSpotResult(context, args, showingSpot);
+  }
+
   /// スポットの結果画面を開き、閉じるまで待つ
   ///
   /// 開いている間は [showingSpot] を true にする。画面の切り替えは次のフレームなので、
@@ -116,14 +238,16 @@ class CoopMissionEffects extends HookConsumerWidget {
   /// 他の人が発見したスポットの結果画面を開く
   ///
   /// Mission 画面が前面にあるときだけ開く (撮影中やほかのスポットの結果画面を見ている間は
-  /// 割り込まず、お知らせだけにする)。
+  /// 割り込まず、お知らせだけにする)。自分で先に開いて見た結果も開かない。
   static void _openDiscoveredSpot(
     BuildContext context,
     WidgetRef ref,
     CoopDiscoveryEvent discovery,
     ObjectRef<bool> showingSpot,
+    Set<int> viewedSpots,
   ) {
-    if (!_canShowSpotResult(context, showingSpot)) {
+    if (viewedSpots.contains(discovery.spotIndex) ||
+        !_canShowSpotResult(context, showingSpot)) {
       return;
     }
     final args = _spotResultArgs(
@@ -151,6 +275,7 @@ class CoopMissionEffects extends HookConsumerWidget {
     FinishReason? finishReason,
     ObjectRef<_FinalSpotPhase> finalSpot,
     ObjectRef<bool> showingSpot,
+    Set<int> viewedSpots,
   ) async {
     if (showingSpot.value) return;
     if (finishReason != FinishReason.allCleared ||
@@ -188,8 +313,10 @@ class CoopMissionEffects extends HookConsumerWidget {
               discovererDisplayName: discovery.discovererName,
               closeLabel: finalSpotCloseLabel,
             );
-    // 自分で撮影した (結果を見た) スポットなら開かない
-    if (args == null || args.checkpoint.userPhotoPath != null) {
+    // 自分で撮影したか、自分で開いて結果を見たスポットなら開かない
+    if (args == null ||
+        args.checkpoint.userPhotoPath != null ||
+        viewedSpots.contains(args.spotIndex)) {
       context.go('/coop/result');
       return;
     }
@@ -206,8 +333,6 @@ class CoopMissionEffects extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // スポットの結果画面を開いているか (重ねて開かないため)
-    final showingSpot = useRef(false);
     // ミッションの用意とクリアの同期は、協力プレイ中ずっと動かす
     ref
       ..watch(coopMissionStoreProvider(roomCode).select((_) => null))
@@ -232,7 +357,13 @@ class CoopMissionEffects extends HookConsumerWidget {
         discovery,
       ) {
         if (discovery != null) {
-          _openDiscoveredSpot(context, ref, discovery, showingSpot);
+          _openDiscoveredSpot(
+            context,
+            ref,
+            discovery,
+            showingSpot,
+            viewedSpots,
+          );
         }
       });
 
@@ -253,7 +384,7 @@ class CoopMissionEffects extends HookConsumerWidget {
     useEffect(() {
       if (finished == null || !isCurrent) return null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        // 撮影した人は、カメラを閉じた直後にスポットの結果画面を開く。その間に移らないよう、
+        // 先を越された人は、カメラを閉じた直後にスポットの結果画面を開く。その間に移らないよう、
         // 次のフレームでも前面にあるときだけ移る
         if (context.mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
           unawaited(
@@ -264,6 +395,7 @@ class CoopMissionEffects extends HookConsumerWidget {
               finished.reason,
               finalSpot,
               showingSpot,
+              viewedSpots,
             ),
           );
         }

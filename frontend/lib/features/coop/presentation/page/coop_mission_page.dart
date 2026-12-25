@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:snampo/core/domain/image_coordinate.dart';
 import 'package:snampo/core/domain/mission_session_kind.dart';
@@ -23,33 +24,49 @@ import 'package:snampo/features/mission/presentation/util/photo_rejected_excepti
 /// 協力プレイの Mission 画面 (端末で進行中のルーム)
 ///
 /// 既存の Mission 画面に、協力プレイの部品を [MissionPageExtension] で差し込む。
-class CoopMissionPage extends ConsumerWidget {
+class CoopMissionPage extends HookConsumerWidget {
   /// [CoopMissionPage] を作成する
   const CoopMissionPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final showingSpot = useRef(false);
     final session = ref.watch(coopSessionStoreProvider).value;
+    final viewedSpots = useMemoized(() => <int>{}, [session?.roomCode]);
     if (session == null) {
       return const LobbyPage();
     }
     return LeaveRoomPopScope(
       child: MissionPage.resume(
         kind: MissionSessionKind.coop,
-        extension: _CoopMissionPageExtension(session.roomCode),
+        extension: _CoopMissionPageExtension(
+          session.roomCode,
+          showingSpot,
+          viewedSpots,
+        ),
       ),
     );
   }
 }
 
 class _CoopMissionPageExtension extends MissionPageExtension {
-  const _CoopMissionPageExtension(this.roomCode);
+  const _CoopMissionPageExtension(
+    this.roomCode,
+    this.showingSpot,
+    this.viewedSpots,
+  );
 
   final RoomCode roomCode;
+  final ObjectRef<bool> showingSpot;
+  final Set<int> viewedSpots;
 
   @override
-  Widget wrapBody(BuildContext context, Widget body) =>
-      CoopMissionEffects(roomCode: roomCode, child: body);
+  Widget wrapBody(BuildContext context, Widget body) => CoopMissionEffects(
+    roomCode: roomCode,
+    showingSpot: showingSpot,
+    viewedSpots: viewedSpots,
+    child: body,
+  );
 
   @override
   List<Widget> topActions(BuildContext context) => [
@@ -78,13 +95,35 @@ class _CoopMissionPageExtension extends MissionPageExtension {
     final myUid = ref.read(coopSessionStoreProvider).value?.uid;
     final uid = checkpoint?.discovererUid;
     if (uid == null || uid == myUid) return null;
-    final name = _discovererName(
-      checkpoint,
-      myUid: myUid,
-      members: ref.read(coopMembersProvider(roomCode)).value,
-    );
-    return '先に$nameさんが発見しました';
+    return '先に${_readDiscovererName(ref, checkpoint)}さんが発見しました';
   }
+
+  @override
+  void onShowResult(int index) => viewedSpots.add(index);
+
+  /// 先を越されたスポットの、発見者の結果画面を開く
+  @override
+  Future<void> onCaptureBlocked(
+    BuildContext context,
+    WidgetRef ref, {
+    required int index,
+  }) => CoopMissionEffects.openBlockedSpot(
+    context,
+    ref,
+    roomCode: roomCode,
+    spotIndex: index,
+    discovererNameOf: (checkpoint) => _readDiscovererName(ref, checkpoint),
+    showingSpot: showingSpot,
+    viewedSpots: viewedSpots,
+  );
+
+  /// 発見者の表示名 (build の外で使う)
+  String? _readDiscovererName(WidgetRef ref, CheckpointProgress? checkpoint) =>
+      _discovererName(
+        checkpoint,
+        myUid: ref.read(coopSessionStoreProvider).value?.uid,
+        members: ref.read(coopMembersProvider(roomCode)).value,
+      );
 
   String? _discovererName(
     CheckpointProgress? checkpoint, {

@@ -420,6 +420,7 @@ class SnapView extends HookConsumerWidget {
       onShowResult: (index) {
         final checkpoint = checkpointAt(index);
         if (checkpoint == null) return;
+        extension?.onShowResult(index);
         context.push(
           '/spot-result',
           extra: SpotResultPageArgs(
@@ -444,7 +445,7 @@ class SnapView extends HookConsumerWidget {
 /// カメラ画面へ移り、撮影と採点が確定したら `missionProgressStore` に保存して
 /// (再開後もプレビューできる)、カメラ画面をスポットの結果画面と入れ替える。
 /// カメラ画面を開いている間に撮影できなくなったら ([MissionPageExtension.captureBlockedReason])、
-/// カメラ画面に理由を出して閉じる。
+/// カメラ画面に理由を出して閉じ、[MissionPageExtension.onCaptureBlocked] に任せる。
 Future<void> _captureSpot(
   BuildContext context,
   WidgetRef ref, {
@@ -555,6 +556,11 @@ Future<void> _captureSpot(
     // 閉じていくカメラ画面がまだ参照していることがあるので、blockedReason は dispose しない
     progressSubscription?.close();
   }
+  if (!resultClosed.isCompleted &&
+      blockedReason.value != null &&
+      context.mounted) {
+    await extension?.onCaptureBlocked(context, ref, index: spotIndex);
+  }
 }
 
 /// [missionProgressStoreProvider] から最新の進捗を取得する。
@@ -641,6 +647,16 @@ abstract class MissionPageExtension {
     WidgetRef ref, {
     required CheckpointProgress? checkpoint,
   }) => null;
+
+  /// [captureBlockedReason] を知らせてカメラ画面を閉じたあと (続けて別の画面を開ける)
+  Future<void> onCaptureBlocked(
+    BuildContext context,
+    WidgetRef ref, {
+    required int index,
+  }) async {}
+
+  /// シートから [index] 番目のスポットの結果画面を開くとき
+  void onShowResult(int index) {}
 
   /// 撮影してから [onCheckpointCompleted] が完了するまでに表示する文言
   String get captureLoadingMessage => '採点中...';
