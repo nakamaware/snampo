@@ -93,6 +93,29 @@ LANDMARK_INCLUDED_TYPES = [
     "resort_hotel",
 ]
 
+# 目的地のランドマーク検索をApple Maps Server APIで行うときの検索語。先頭から順に使う
+APPLE_LANDMARK_SEARCH_QUERIES = (
+    "公園",
+    "神社",
+    "寺",
+    "カフェ",
+    "博物館",
+    "城",
+    "展望台",
+    "パン",
+    "温泉",
+    "滝",
+    "美術館",
+    "銭湯",
+    "道の駅",
+    "灯台",
+    "湖",
+    "キャンプ",
+    "遊園地",
+)
+# 上の検索語で足りないときに、円周上の点で順に使う検索語
+APPLE_LANDMARK_CIRCLE_QUERIES = ("公園", "神社", "カフェ", "博物館", "城", "展望台")
+
 # 環境変数からGoogle APIキーを取得
 GOOGLE_API_KEY = os.environ.get("GOOGLE_API_KEY")
 if not GOOGLE_API_KEY:
@@ -102,3 +125,27 @@ if not GOOGLE_API_KEY:
 
 # 環境 (dev または prod) を取得
 ENV = os.environ.get("ENV", "dev")
+
+# 目的地のランドマーク検索に使うサービス (google または apple)
+LANDMARK_SEARCH_PROVIDER = os.environ.get("LANDMARK_SEARCH_PROVIDER") or "google"
+if LANDMARK_SEARCH_PROVIDER not in ("google", "apple"):
+    raise ValueError("LANDMARK_SEARCH_PROVIDERにはgoogleまたはappleを設定してください。")
+
+# Apple Maps Server APIの認証情報 (LANDMARK_SEARCH_PROVIDER=appleのときだけ必須)
+APPLE_TEAM_ID = os.environ.get("APPLE_TEAM_ID", "")
+APPLE_MAPS_KEY_ID = os.environ.get("APPLE_MAPS_KEY_ID", "")
+APPLE_MAPS_PRIVATE_KEY = os.environ.get("APPLE_MAPS_PRIVATE_KEY", "")
+if LANDMARK_SEARCH_PROVIDER == "apple":
+    _missing = [
+        name
+        for name, value in (
+            ("APPLE_TEAM_ID", APPLE_TEAM_ID),
+            ("APPLE_MAPS_KEY_ID", APPLE_MAPS_KEY_ID),
+            ("APPLE_MAPS_PRIVATE_KEY", APPLE_MAPS_PRIVATE_KEY),
+        )
+        if not value
+    ]
+    if _missing:
+        raise ValueError(
+            f"LANDMARK_SEARCH_PROVIDER=appleに必要な環境変数がありません: {', '.join(_missing)}"
+        )

@@ -164,6 +164,10 @@ cp .env.example .env
 GOOGLE_API_KEY=your_google_maps_api_key_here
 ```
 
+目的地のランドマーク検索は、既定では Google Maps を使います。
+`LANDMARK_SEARCH_PROVIDER=apple` を設定すると Apple Maps Server API を使います。
+必要な環境変数は `backend/.env.example` にあります。
+
 ## 使用しているツールバージョン
 
 - **Flutter**: 3.47.9 (`frontend/pubspec.yaml` の `environment.flutter` が正)
