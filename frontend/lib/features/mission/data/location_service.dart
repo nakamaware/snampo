@@ -26,8 +26,12 @@ class LocationService implements ILocationService {
         e.toString(),
       );
     } on PermissionDeniedException catch (e) {
+      // iOS は端末の位置情報がオフのときも、権限がないとして返す
+      final isServiceEnabled = await Geolocator.isLocationServiceEnabled();
       throw LocationUnavailableException(
-        LocationUnavailableReason.permissionDenied,
+        isServiceEnabled
+            ? LocationUnavailableReason.permissionDenied
+            : LocationUnavailableReason.serviceDisabled,
         e.toString(),
       );
     }

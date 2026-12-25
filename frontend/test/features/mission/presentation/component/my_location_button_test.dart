@@ -111,6 +111,46 @@ void main() {
       });
     }
 
+    testWidgets('現在地が返らないままなら、あきらめて知らせ、もう一度押せる', (tester) async {
+      final located = <Coordinate>[];
+      final service = await _pump(tester, onLocated: located.add);
+
+      await tester.tap(find.byTooltip('現在地'));
+      await tester.pump();
+      await tester.pump(MyLocationButton.timeLimit);
+      await tester.pump(const Duration(milliseconds: 750));
+
+      expect(find.text('現在地を取得できませんでした'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byTooltip('現在地'), findsOneWidget);
+
+      // あきらめたあとに取れても、地図は動かさない
+      service.pending.complete(_here);
+      await tester.pump();
+      expect(located, isEmpty);
+    });
+
+    testWidgets('別の画面を開いている間にあきらめたら、その画面には知らせない', (tester) async {
+      await _pump(tester, onLocated: (_) {});
+      await tester.tap(find.byTooltip('現在地'));
+      await tester.pump();
+
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(
+        navigator.push<void>(
+          MaterialPageRoute(builder: (_) => const Scaffold(body: Text('カメラ'))),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(MyLocationButton.timeLimit);
+      await tester.pump(const Duration(milliseconds: 750));
+      expect(find.byType(SnackBar), findsNothing);
+
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('現在地'), findsOneWidget);
+    });
+
     testWidgets('案内は時間が経てば消え、シートを隠し続けない', (tester) async {
       final service = await _pump(tester, onLocated: (_) {});
 

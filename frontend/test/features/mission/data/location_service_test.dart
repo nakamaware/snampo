@@ -4,9 +4,13 @@ import 'package:snampo/features/mission/application/interface/location_service.d
 import 'package:snampo/features/mission/data/location_service.dart';
 
 class _FakeGeolocatorPlatform extends GeolocatorPlatform {
-  _FakeGeolocatorPlatform(this._result);
+  _FakeGeolocatorPlatform(this._result, {this.isServiceEnabled = true});
 
   final Future<Position> Function() _result;
+  final bool isServiceEnabled;
+
+  @override
+  Future<bool> isLocationServiceEnabled() async => isServiceEnabled;
 
   @override
   Future<Position> getCurrentPosition({LocationSettings? locationSettings}) =>
@@ -50,6 +54,24 @@ void main() {
       );
 
       expect(
+        LocationService().getCurrentPosition(),
+        throwsA(
+          isA<LocationUnavailableException>().having(
+            (e) => e.reason,
+            'reason',
+            LocationUnavailableReason.serviceDisabled,
+          ),
+        ),
+      );
+    });
+
+    test('端末の位置情報がオフで、権限がないと返る端末でも、位置情報のオフとして投げる', () async {
+      GeolocatorPlatform.instance = _FakeGeolocatorPlatform(
+        () => throw const PermissionDeniedException('denied'),
+        isServiceEnabled: false,
+      );
+
+      await expectLater(
         LocationService().getCurrentPosition(),
         throwsA(
           isA<LocationUnavailableException>().having(

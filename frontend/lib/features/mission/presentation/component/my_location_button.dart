@@ -10,7 +10,8 @@ import 'package:snampo/features/mission/presentation/component/map_floating_surf
 ///
 /// 押すたびに現在地を取り直し (取得中はくるくる)、取れたら [onLocated] で地図を寄せる。
 /// 取得中に [cancel] が通知されたら (地図に触れたとき)、取れても寄せない。
-/// 現在地を取れなければ、理由と設定を開くボタンをスナックバーで出す。
+/// [timeLimit] までに取れなければ、あきらめて知らせる。
+/// 位置情報がオフか権限がなければ、理由と設定を開くボタンをスナックバーで出す。
 class MyLocationButton extends HookConsumerWidget {
   /// [MyLocationButton] を作成する
   const MyLocationButton({required this.onLocated, this.cancel, super.key});
@@ -23,6 +24,12 @@ class MyLocationButton extends HookConsumerWidget {
 
   /// ボタンの直径
   static const size = 48.0;
+
+  /// 現在地を待つ時間の上限
+  ///
+  /// 位置が定まらないときや、iOS で取得中に撮影などの別の取得が始まったときは、
+  /// 結果もエラーも返らないことがある。
+  static const timeLimit = Duration(seconds: 15);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,7 +55,9 @@ class MyLocationButton extends HookConsumerWidget {
       isLocating.value = true;
       final messenger = ScaffoldMessenger.of(context);
       try {
-        final position = await ref.read(getCurrentPositionUseCaseProvider)();
+        final position = await ref
+            .read(getCurrentPositionUseCaseProvider)()
+            .timeout(timeLimit);
         if (!context.mounted || id != request.value) return;
         onLocated(position);
       } on LocationUnavailableException catch (e) {
@@ -69,6 +78,8 @@ class MyLocationButton extends HookConsumerWidget {
           );
       } on Exception {
         if (!context.mounted || id != request.value) return;
+        // カメラなどを開いている間に取れなくても、その画面には出さない
+        if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
         messenger
           ..hideCurrentSnackBar()
           ..showSnackBar(const SnackBar(content: Text('現在地を取得できませんでした')));
