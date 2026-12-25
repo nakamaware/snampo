@@ -13,7 +13,7 @@ from app.application.gateway_interfaces.apple_maps_gateway import (
     APPLE_PLACE_ID_PREFIX,
     AppleMapsGateway,
 )
-from app.config import REQUEST_TIMEOUT_SECONDS
+from app.config import APPLE_MAPS_REQUEST_TIMEOUT_SECONDS
 from app.domain.exceptions import (
     ExternalServiceError,
     ExternalServiceTimeoutError,
@@ -134,7 +134,7 @@ class AppleMapsGatewayImpl(AppleMapsGateway):
                 f"{APPLE_MAPS_BASE_URL}/search",
                 headers={"Authorization": f"Bearer {access_token}"},
                 params=params,
-                timeout=REQUEST_TIMEOUT_SECONDS,
+                timeout=APPLE_MAPS_REQUEST_TIMEOUT_SECONDS,
             )
         except requests.exceptions.Timeout:
             # 元の例外は座標の入ったURLを含むため、連鎖させない

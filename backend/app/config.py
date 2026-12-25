@@ -119,6 +119,9 @@ APPLE_LANDMARK_CIRCLE_QUERIES = ("公園", "神社", "カフェ", "博物館", "
 # 目的地の検索を続ける時間 (秒)。過ぎたら次の検索をせず、見つかった分で進む。
 # アプリは30秒で待つのをやめるため、後に続く画像とルートの取得の時間を残す
 APPLE_LANDMARK_SEARCH_TIME_LIMIT_SECONDS = 10
+# Apple Mapsへの1回の要求を待つ時間 (秒)。上の制限は要求の合間にしか確かめられず、
+# 共通の15秒を使うと、制限の直前に始めた要求で合計が25秒近くになるため、短くする
+APPLE_MAPS_REQUEST_TIMEOUT_SECONDS = 5
 
 # 環境変数からGoogle APIキーを取得
 GOOGLE_API_KEY = os.environ.get("GOOGLE_API_KEY")

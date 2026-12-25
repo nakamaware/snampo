@@ -323,3 +323,12 @@ def test_検索応答の形が違う(
 
     with pytest.raises(ExternalServiceValidationError):
         gateway.search_landmarks_near("公園", CENTER)
+
+
+def test_1回の要求は5秒で打ち切る(http_get: MagicMock, gateway: AppleMapsGatewayImpl) -> None:
+    """アプリが待つ30秒に収まるよう、トークンと検索のどちらも共通の15秒より短く待つことを確認"""
+    http_get.side_effect = [_token(), _response(body={"results": []})]
+
+    gateway.search_landmarks_near("公園", CENTER)
+
+    assert [call.kwargs["timeout"] for call in http_get.call_args_list] == [5, 5]

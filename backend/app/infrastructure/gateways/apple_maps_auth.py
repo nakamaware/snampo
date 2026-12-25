@@ -9,7 +9,7 @@ from threading import Lock
 import jwt
 import requests
 
-from app.config import REQUEST_TIMEOUT_SECONDS
+from app.config import APPLE_MAPS_REQUEST_TIMEOUT_SECONDS
 from app.domain.exceptions import (
     ExternalServiceError,
     ExternalServiceTimeoutError,
@@ -109,7 +109,7 @@ class AppleMapsTokenProvider:
             response = requests.get(
                 f"{APPLE_MAPS_BASE_URL}/token",
                 headers={"Authorization": f"Bearer {auth_token}"},
-                timeout=REQUEST_TIMEOUT_SECONDS,
+                timeout=APPLE_MAPS_REQUEST_TIMEOUT_SECONDS,
             )
         except requests.exceptions.Timeout as error:
             raise ExternalServiceTimeoutError(
