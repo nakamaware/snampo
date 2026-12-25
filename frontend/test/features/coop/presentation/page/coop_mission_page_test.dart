@@ -217,6 +217,78 @@ void main() {
       expect(find.text('ミッション'), findsOneWidget);
     });
 
+    testWidgets('複数の発見が同時に届いても、サムネが届いたら 1 度だけ開く', (tester) async {
+      await openCamera(tester);
+      progress
+        ..reflect(0, _found)
+        ..reflect(1, _found);
+      await tester.pumpAndSettle();
+      await closeCamera(tester);
+      expect(find.text('結果 0 other null'), findsNothing);
+
+      progress
+        ..reflect(0, _foundWithThumb)
+        ..reflect(1, _foundWithThumb);
+      await tester.pumpAndSettle();
+      expect(find.text('結果 0 other null'), findsOneWidget);
+
+      await tester.tap(find.text('結果 0 other null'));
+      await tester.pumpAndSettle();
+      expect(find.text('ミッション'), findsOneWidget);
+    });
+
+    testWidgets('複数の発見が同時に届き、サムネが届かなければ、10 秒で開く', (tester) async {
+      await openCamera(tester);
+      progress
+        ..reflect(0, _found)
+        ..reflect(1, _found);
+      await tester.pumpAndSettle();
+      await closeCamera(tester);
+
+      await tester.pump(const Duration(seconds: 8));
+      expect(find.text('結果 0 other null'), findsNothing);
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('結果 0 other null'), findsOneWidget);
+    });
+
+    testWidgets('サムネを待つ間も次のスポットを撮影でき、サムネが届いても割り込まない', (tester) async {
+      await openCamera(tester);
+      progress
+        ..reflect(0, _found)
+        ..reflect(1, _found);
+      await tester.pumpAndSettle();
+      await closeCamera(tester);
+
+      for (var i = 0; i < 2; i++) {
+        await tester.drag(find.byType(PageView), const Offset(-300, 0));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('撮影する').hitTestable().first);
+      await tester.pumpAndSettle();
+      expect(find.text('カメラ 撮影できる'), findsOneWidget);
+
+      progress.reflect(0, _foundWithThumb);
+      await tester.pumpAndSettle();
+      expect(find.text('カメラ 撮影できる'), findsOneWidget);
+    });
+
+    testWidgets('サムネを取得できないまま開いて閉じたら、もう一度は開かない', (tester) async {
+      await openCamera(tester);
+      progress.reflect(0, _found);
+      await tester.pumpAndSettle();
+      await closeCamera(tester);
+      store.discover(0);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('結果 0 other null'));
+      await tester.pumpAndSettle();
+
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      expect(find.text('ミッション'), findsOneWidget);
+    });
+
     testWidgets('最後のスポットなら、結果画面を 1 度だけ開き、閉じるとプレイ結果へ移る', (tester) async {
       await openCamera(
         tester,

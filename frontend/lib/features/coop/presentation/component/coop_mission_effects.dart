@@ -20,6 +20,9 @@ const finalSpotCloseLabel = '結果を見る';
 /// 最後のスポットの結果画面を開く前に、その発見者とサムネの反映を待つ時間
 const _finalSpotSyncTimeout = Duration(seconds: 10);
 
+/// 先を越されたスポットの結果画面を開く前に、そのサムネの反映を待つ時間
+const _blockedSpotSyncTimeout = Duration(seconds: 10);
+
 /// 最後のスポットの結果画面を開くまでの段階 (まだ開いていない・待ち合わせ中・開いた)
 enum _FinalSpotPhase {
   /// まだ開いていない (待ち合わせのあとに開けなかった場合を含む)
@@ -39,12 +42,16 @@ class CoopMissionEffects extends HookConsumerWidget {
   /// [CoopMissionEffects] を作成する
   const CoopMissionEffects({
     required this.roomCode,
+    required this.showingSpot,
     required this.child,
     super.key,
   });
 
   /// ルームコード
   final RoomCode roomCode;
+
+  /// スポットの結果画面を開いているか (重ねて開かないよう、[openBlockedSpot] と共有する)
+  final ObjectRef<bool> showingSpot;
 
   /// 中身
   final Widget child;
@@ -90,13 +97,15 @@ class CoopMissionEffects extends HookConsumerWidget {
 
   /// カメラ画面を開いている間に先を越されたスポットの結果画面を開き、閉じるまで待つ
   ///
-  /// カメラ画面を閉じた直後 (Mission 画面が前面に戻る前) に呼ぶ。
+  /// カメラ画面を閉じた直後 (Mission 画面が前面に戻る前) に呼ぶ。サムネの取得中なら、
+  /// 待たずに終わり、取得できてから開く。
   static Future<void> openBlockedSpot(
     BuildContext context,
     WidgetRef ref, {
     required RoomCode roomCode,
     required int spotIndex,
     required String? Function(CheckpointProgress checkpoint) discovererNameOf,
+    required ObjectRef<bool> showingSpot,
   }) async {
     final checkpoints =
         ref
@@ -115,8 +124,18 @@ class CoopMissionEffects extends HookConsumerWidget {
     }
     if (checkpoint.discovererThumbPath == null &&
         state.discovery?.spotIndex != spotIndex) {
-      // サムネの取得中に開くと、写真のないまま変わらない。取得を試し終えたら
-      // _openDiscoveredSpot が開く
+      // サムネの取得中に開くと、写真のないまま変わらない。
+      // 終わるまで待つと、その間ほかのスポットを撮影できない
+      unawaited(
+        _openBlockedSpotWhenSynced(
+          context,
+          ref,
+          roomCode: roomCode,
+          spotIndex: spotIndex,
+          discovererName: discovererNameOf(checkpoint),
+          showingSpot: showingSpot,
+        ),
+      );
       return;
     }
     final args = _spotResultArgs(
@@ -124,7 +143,62 @@ class CoopMissionEffects extends HookConsumerWidget {
       spotIndex,
       discovererDisplayName: discovererNameOf(checkpoint),
     );
-    if (args != null) await context.push<void>('/spot-result', extra: args);
+    if (args != null) await _showSpotResult(context, args, showingSpot);
+  }
+
+  /// 先を越されたスポットのサムネが届いてから、その結果画面を開く
+  ///
+  /// 届かなければ [_blockedSpotSyncTimeout] で開く。その場で 1 件だけ届いた発見なら、
+  /// [_openDiscoveredSpot] に任せる。
+  static Future<void> _openBlockedSpotWhenSynced(
+    BuildContext context,
+    WidgetRef ref, {
+    required RoomCode roomCode,
+    required int spotIndex,
+    required String? discovererName,
+    required ObjectRef<bool> showingSpot,
+  }) async {
+    final opensByDiscovery = Completer<bool>();
+    void complete({required bool byDiscovery}) {
+      if (!opensByDiscovery.isCompleted) opensByDiscovery.complete(byDiscovery);
+    }
+
+    final subscriptions = [
+      ref.listenManual(
+        coopMissionStoreProvider(roomCode).select((s) => s.discovery),
+        (_, discovery) {
+          if (discovery?.spotIndex == spotIndex) complete(byDiscovery: true);
+        },
+      ),
+      ref.listenManual(missionProgressStoreProvider(MissionSessionKind.coop), (
+        _,
+        next,
+      ) {
+        final thumbPath =
+            next.value?.checkpoints
+                .elementAtOrNull(spotIndex)
+                ?.discovererThumbPath;
+        if (thumbPath != null) complete(byDiscovery: false);
+      }),
+    ];
+    final isHandled = await opensByDiscovery.future.timeout(
+      _blockedSpotSyncTimeout,
+      onTimeout: () => false,
+    );
+    for (final subscription in subscriptions) {
+      subscription.close();
+    }
+    if (isHandled ||
+        !context.mounted ||
+        !_canShowSpotResult(context, showingSpot)) {
+      return;
+    }
+    final args = _spotResultArgs(
+      ref,
+      spotIndex,
+      discovererDisplayName: discovererName,
+    );
+    if (args != null) await _showSpotResult(context, args, showingSpot);
   }
 
   /// スポットの結果画面を開き、閉じるまで待つ
@@ -246,8 +320,6 @@ class CoopMissionEffects extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // スポットの結果画面を開いているか (重ねて開かないため)
-    final showingSpot = useRef(false);
     // ミッションの用意とクリアの同期は、協力プレイ中ずっと動かす
     ref
       ..watch(coopMissionStoreProvider(roomCode).select((_) => null))

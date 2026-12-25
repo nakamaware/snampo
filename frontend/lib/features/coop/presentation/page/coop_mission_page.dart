@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:snampo/core/domain/image_coordinate.dart';
 import 'package:snampo/core/domain/mission_session_kind.dart';
@@ -23,12 +24,13 @@ import 'package:snampo/features/mission/presentation/util/photo_rejected_excepti
 /// 協力プレイの Mission 画面 (端末で進行中のルーム)
 ///
 /// 既存の Mission 画面に、協力プレイの部品を [MissionPageExtension] で差し込む。
-class CoopMissionPage extends ConsumerWidget {
+class CoopMissionPage extends HookConsumerWidget {
   /// [CoopMissionPage] を作成する
   const CoopMissionPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final showingSpot = useRef(false);
     final session = ref.watch(coopSessionStoreProvider).value;
     if (session == null) {
       return const LobbyPage();
@@ -36,20 +38,24 @@ class CoopMissionPage extends ConsumerWidget {
     return LeaveRoomPopScope(
       child: MissionPage.resume(
         kind: MissionSessionKind.coop,
-        extension: _CoopMissionPageExtension(session.roomCode),
+        extension: _CoopMissionPageExtension(session.roomCode, showingSpot),
       ),
     );
   }
 }
 
 class _CoopMissionPageExtension extends MissionPageExtension {
-  const _CoopMissionPageExtension(this.roomCode);
+  const _CoopMissionPageExtension(this.roomCode, this.showingSpot);
 
   final RoomCode roomCode;
+  final ObjectRef<bool> showingSpot;
 
   @override
-  Widget wrapBody(BuildContext context, Widget body) =>
-      CoopMissionEffects(roomCode: roomCode, child: body);
+  Widget wrapBody(BuildContext context, Widget body) => CoopMissionEffects(
+    roomCode: roomCode,
+    showingSpot: showingSpot,
+    child: body,
+  );
 
   @override
   List<Widget> topActions(BuildContext context) => [
@@ -93,6 +99,7 @@ class _CoopMissionPageExtension extends MissionPageExtension {
     roomCode: roomCode,
     spotIndex: index,
     discovererNameOf: (checkpoint) => _readDiscovererName(ref, checkpoint),
+    showingSpot: showingSpot,
   );
 
   /// 発見者の表示名 (build の外で使う)
