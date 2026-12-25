@@ -10,6 +10,7 @@ import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platf
     show GoogleMapsFlutterPlatform;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:snampo/core/domain/coordinate.dart';
+import 'package:snampo/features/mission/application/interface/location_service.dart';
 import 'package:snampo/features/mission/application/usecase/get_current_position_use_case.dart';
 import 'package:snampo/features/mission/di/mission_provider.dart';
 import 'package:snampo/features/mission/presentation/component/mission_settings_inputs.dart';
@@ -17,15 +18,15 @@ import 'package:snampo/features/mission/presentation/component/mission_settings_
 import '../../../../helper/fake_google_maps_platform.dart';
 
 class _CurrentPosition implements GetCurrentPositionUseCase {
-  _CurrentPosition({required this.isAvailable});
+  _CurrentPosition({this.error});
 
-  final bool isAvailable;
+  final Exception? error;
 
   @override
-  Future<Coordinate> call() async =>
-      isAvailable
-          ? Coordinate(latitude: 35, longitude: 139)
-          : throw Exception('位置情報を使えない');
+  Future<Coordinate> call() async {
+    if (error case final error?) throw error;
+    return Coordinate(latitude: 35, longitude: 139);
+  }
 }
 
 /// [ready] が完了するまで、地図の用意が終わらない
@@ -45,19 +46,20 @@ void main() {
       WidgetTester tester, {
       required bool canPick,
       Coordinate? initial,
-      bool isPositionAvailable = true,
+      Exception? positionError,
       FakeGoogleMapsPlatform? platform,
     }) async {
       maps = FakeGoogleMapsPlatform.install();
-      if (platform != null)
+      if (platform != null) {
         GoogleMapsFlutterPlatform.instance = maps = platform;
+      }
       destination = ValueNotifier(initial);
       addTearDown(destination.dispose);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             getCurrentPositionUseCaseProvider.overrideWithValue(
-              _CurrentPosition(isAvailable: isPositionAvailable),
+              _CurrentPosition(error: positionError),
             ),
           ],
           child: MaterialApp(
@@ -140,8 +142,22 @@ void main() {
       expect(maps.configuration.myLocationEnabled, isTrue);
     });
 
+    testWidgets('許可はあるのに現在地を一度取れなかっただけなら、地図に現在地を出す', (tester) async {
+      await pumpMap(
+        tester,
+        canPick: true,
+        positionError: TimeoutException('一時的に取れない'),
+      );
+
+      expect(maps.configuration.myLocationEnabled, isTrue);
+    });
+
     testWidgets('位置情報を使えなければ、地図に現在地を出さず、目的地は選べる', (tester) async {
-      await pumpMap(tester, canPick: true, isPositionAvailable: false);
+      await pumpMap(
+        tester,
+        canPick: true,
+        positionError: const LocationUnavailableException(),
+      );
 
       expect(maps.configuration.myLocationEnabled, isFalse);
 

@@ -8,6 +8,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:snampo/core/domain/coordinate.dart';
 import 'package:snampo/core/domain/radius.dart';
+import 'package:snampo/features/mission/application/interface/location_service.dart';
 import 'package:snampo/features/mission/presentation/hook/use_current_position.dart';
 
 /// ミッションの設定の入力部品 (Setup 画面と、協力プレイのロビーで使う)
@@ -152,8 +153,11 @@ class DestinationMap extends HookConsumerWidget {
               position: LatLng(pin.latitude, pin.longitude),
             ),
         },
-        // 位置情報の許可がないまま有効にすると、エラーになる端末がある
-        myLocationEnabled: currentPosition.hasValue,
+        // 位置情報の許可がないまま有効にすると、エラーになる端末がある。
+        // 許可はあるのに一度取れなかっただけなら、地図の側で取り直せるので有効にする
+        myLocationEnabled:
+            !currentPosition.isLoading &&
+            currentPosition.error is! LocationUnavailableException,
         tiltGesturesEnabled: false, // 傾きの変更を禁止
         gestureRecognizers:
             insideScrollable
