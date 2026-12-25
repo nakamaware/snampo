@@ -203,20 +203,9 @@ class _MapViewState extends ConsumerState<MapView> {
   List<LatLng> _routeOf(String encodedPolyline) {
     if (encodedPolyline != _decodedPolyline) {
       _decodedPolyline = encodedPolyline;
-      _route = _decodeOrEmpty(encodedPolyline);
+      _route = decodePolylineOrEmpty(encodedPolyline);
     }
     return _route;
-  }
-
-  /// ルートの文字列が壊れていても地図は使えるように、線のない地図にする
-  static List<LatLng> _decodeOrEmpty(String encodedPolyline) {
-    if (encodedPolyline.isEmpty) return const [];
-    try {
-      return decodePolyline(encodedPolyline);
-    } on Object catch (e, stackTrace) {
-      log('ルートを読み取れませんでした', error: e, stackTrace: stackTrace);
-      return const [];
-    }
   }
 
   @override

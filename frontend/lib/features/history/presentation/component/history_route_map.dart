@@ -113,9 +113,7 @@ class _HistoryRouteMapState extends State<HistoryRouteMap> {
   @override
   Widget build(BuildContext context) {
     final record = widget.record;
-    final encoded = record.overviewPolyline;
-    final polylinePoints =
-        encoded.isNotEmpty ? decodePolyline(encoded) : <LatLng>[];
+    final polylinePoints = decodePolylineOrEmpty(record.overviewPolyline);
     final spots = record.spots;
     final icons = _spotIcons;
 
