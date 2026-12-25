@@ -19,7 +19,7 @@ from app.config import resolve_log_level
         ("unknown", logging.WARNING),
     ],
 )
-@pytest.mark.parametrize("log_level_name", [None, ""])
+@pytest.mark.parametrize("log_level_name", [None, "", " "])
 def test_上書きがない場合は環境ごとの既定値になること(
     env: str, log_level_name: str | None, expected: int
 ) -> None:
@@ -33,6 +33,7 @@ def test_上書きがない場合は環境ごとの既定値になること(
         ("prod", "INFO", logging.INFO),
         ("prod", "debug", logging.DEBUG),
         ("dev", "ERROR", logging.ERROR),
+        ("prod", " INFO\n", logging.INFO),
     ],
 )
 def test_環境変数の値でログレベルを上書きできること(

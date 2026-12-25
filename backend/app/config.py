@@ -113,7 +113,7 @@ def resolve_log_level(env: str, log_level_name: str | None) -> int:
 
     Args:
         env: 環境 (dev または prod)
-        log_level_name: 上書きするログレベル名 (Noneまたは空文字の場合は環境ごとの既定値を使用)
+        log_level_name: 上書きするログレベル名 (Noneまたは空の場合は環境ごとの既定値を使用)
 
     Returns:
         int: loggingモジュールのログレベル
@@ -121,8 +121,8 @@ def resolve_log_level(env: str, log_level_name: str | None) -> int:
     Raises:
         ValueError: log_level_nameが不正な場合
     """
-    if log_level_name:
-        normalized_name = log_level_name.upper()
+    normalized_name = (log_level_name or "").strip().upper()
+    if normalized_name:
         if normalized_name not in LOG_LEVEL_NAMES:
             raise ValueError(
                 f"LOG_LEVEL環境変数が不正です: {log_level_name!r}。"
