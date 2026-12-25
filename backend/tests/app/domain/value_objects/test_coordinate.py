@@ -123,3 +123,24 @@ def test_様々な有効な値で作成できること() -> None:
         assert coordinate.latitude == lat
         assert coordinate.longitude == lng
         assert coordinate.to_float_tuple() == (lat, lng)
+
+
+@pytest.mark.parametrize(
+    ("latitude", "longitude", "expected_query"),
+    [
+        (35.6812, 139.7671, "35.681200,139.767100"),
+        (-33.8568, -151.2153, "-33.856800,-151.215300"),
+        # 小数7桁以降は丸める
+        (35.68123649, 139.76712551, "35.681236,139.767126"),
+        # 指数表記 (1e-05) にならない
+        (0.00001, -0.00001, "0.000010,-0.000010"),
+        (90, 180, "90.000000,180.000000"),
+    ],
+)
+def test_GoogleマップのURLに変換できること(
+    latitude: float, longitude: float, expected_query: str
+) -> None:
+    """座標が小数6桁のGoogleマップのURLになることを確認"""
+    coordinate = Coordinate(latitude=latitude, longitude=longitude)
+
+    assert coordinate.to_google_maps_url() == f"https://www.google.com/maps?q={expected_query}"

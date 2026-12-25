@@ -89,7 +89,8 @@ class StreetViewImageFetchService:
         heading = coordinate_service.calculate_bearing(metadata_coordinate, coordinate)
         logger.info(
             f"Calculated heading from road {metadata_coordinate} "
-            f"to landmark {coordinate}: {heading} degrees"
+            f"({metadata_coordinate.to_google_maps_url()}) "
+            f"to landmark {coordinate} ({coordinate.to_google_maps_url()}): {heading} degrees"
         )
 
         # ストリートビュー画像を取得
@@ -131,12 +132,14 @@ class StreetViewImageFetchService:
             if snapped_coordinate is not None:
                 logger.info(
                     f"Using nearest road coordinate {snapped_coordinate} "
-                    f"for Street View (original: {coordinate})"
+                    f"({snapped_coordinate.to_google_maps_url()}) for Street View "
+                    f"(original: {coordinate} ({coordinate.to_google_maps_url()}))"
                 )
                 return snapped_coordinate
 
             logger.info(
-                f"No road found near {coordinate}, using original coordinate for Street View"
+                f"No road found near {coordinate} ({coordinate.to_google_maps_url()}), "
+                "using original coordinate for Street View"
             )
             return coordinate
         except (ExternalServiceError, ExternalServiceTimeoutError) as e:

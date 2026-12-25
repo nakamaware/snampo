@@ -38,3 +38,12 @@ class Coordinate(BaseModel):
             tuple[float, float]: (緯度, 経度)のタプル
         """
         return (self.latitude, self.longitude)
+
+    def to_google_maps_url(self) -> str:
+        """座標を示すGoogleマップのURLに変換
+
+        Returns:
+            str: GoogleマップのURL (緯度・経度は小数6桁)
+        """
+        # NOTE: floatをそのまま埋め込むと、0に近い値が指数表記 (1e-05など) になる
+        return f"https://www.google.com/maps?q={self.latitude:.6f},{self.longitude:.6f}"

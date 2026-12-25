@@ -73,7 +73,7 @@ class LandmarkSearchService:
         calls = 0
 
         # 1. 中心地から指定した距離内のランドマークを検索
-        logger.debug(f"Search landmarks around center: {center}")
+        logger.debug(f"Search landmarks around center: {center} ({center.to_google_maps_url()})")
         try:
             landmarks = self._gateway.search_landmarks_nearby(center, target_distance_m)
             calls += 1
@@ -95,7 +95,11 @@ class LandmarkSearchService:
         circle_points = generate_equidistant_circle_points(center, target_distance_m, search_radius)
 
         # 円周上の点から指定した距離内のランドマークを検索
-        logger.debug(f"Search landmarks around circle points: {circle_points}")
+        circle_point_urls = [
+            Coordinate(latitude=lat, longitude=lng).to_google_maps_url()
+            for lat, lng in circle_points
+        ]
+        logger.debug(f"Search landmarks around circle points: {circle_points} {circle_point_urls}")
         for point_lat, point_lng in circle_points:
             try:
                 point_coordinate = Coordinate(latitude=point_lat, longitude=point_lng)

@@ -526,7 +526,10 @@ class GoogleMapsGatewayImpl(GoogleMapsGateway):
 
             snapped_points = data.get("snappedPoints", [])
             if not snapped_points:
-                logger.info(f"No road found near coordinate: {coordinate}")
+                logger.info(
+                    f"No road found near coordinate: {coordinate} "
+                    f"({coordinate.to_google_maps_url()})"
+                )
                 return None
 
             # 0番目の座標を使用する
@@ -542,7 +545,10 @@ class GoogleMapsGatewayImpl(GoogleMapsGateway):
                 return None
 
             snapped_coordinate = Coordinate(latitude=float(lat_value), longitude=float(lng_value))
-            logger.info(f"Snapped coordinate {coordinate} to {snapped_coordinate}")
+            logger.info(
+                f"Snapped coordinate {coordinate} ({coordinate.to_google_maps_url()}) "
+                f"to {snapped_coordinate} ({snapped_coordinate.to_google_maps_url()})"
+            )
             return snapped_coordinate
 
         except Timeout as e:
