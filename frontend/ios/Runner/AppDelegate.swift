@@ -14,6 +14,8 @@ import GoogleMaps
       NSLog("GoogleMapsApiKey が設定されていないため、地図を表示できません。.env の GOOGLE_MAP_API_KEY を確認してください (docs/setup.md)")
       // 開発中はすぐに気付けるように止め、リリース版は地図以外を使えるように続ける
       assertionFailure("GoogleMapsApiKey is not set in Info.plist")
+      // キーを渡さずに地図を開くと、地図の SDK が例外を投げてアプリが落ちるので、仮の値を入れる
+      GMSServices.provideAPIKey("GOOGLE_MAP_API_KEY_IS_NOT_SET")
     }
 
     GeneratedPluginRegistrant.register(with: self)
