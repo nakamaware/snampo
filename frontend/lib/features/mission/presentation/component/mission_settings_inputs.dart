@@ -116,18 +116,26 @@ class DestinationMap extends HookConsumerWidget {
     if (pin == null && currentPosition.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-    final initial =
+    final target =
         pin != null
             ? LatLng(pin.latitude, pin.longitude)
             : currentPosition.whenOrNull(
                   data: (c) => LatLng(c.latitude, c.longitude),
                 ) ??
                 _defaultPosition;
+    // 地図は、最初に渡した位置で開く。用意が終わるまでに目的地が変わったかを見分ける
+    final opensAt = useRef<LatLng?>(null);
+    final initial = opensAt.value ??= target;
 
     return RepaintBoundary(
       child: GoogleMap(
         initialCameraPosition: CameraPosition(target: initial, zoom: 14),
-        onMapCreated: (controller) => mapController.value = controller,
+        onMapCreated: (controller) {
+          mapController.value = controller;
+          if (onPick == null && target != initial) {
+            unawaited(controller.moveCamera(CameraUpdate.newLatLng(target)));
+          }
+        },
         onTap:
             onPick == null
                 ? null

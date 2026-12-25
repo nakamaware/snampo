@@ -1,6 +1,13 @@
+// google_maps_flutter が内部で使うパッケージ。地図の用意を遅らせるためだけに読む
+// ignore_for_file: depend_on_referenced_packages
+
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart'
+    show GoogleMapsFlutterPlatform;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:snampo/core/domain/coordinate.dart';
 import 'package:snampo/features/mission/application/usecase/get_current_position_use_case.dart';
@@ -21,6 +28,14 @@ class _CurrentPosition implements GetCurrentPositionUseCase {
           : throw Exception('位置情報を使えない');
 }
 
+/// [ready] が完了するまで、地図の用意が終わらない
+class _SlowGoogleMapsPlatform extends FakeGoogleMapsPlatform {
+  final ready = Completer<void>();
+
+  @override
+  Future<void> init(int mapId) => ready.future;
+}
+
 void main() {
   group('DestinationMap', () {
     late FakeGoogleMapsPlatform maps;
@@ -31,8 +46,11 @@ void main() {
       required bool canPick,
       Coordinate? initial,
       bool isPositionAvailable = true,
+      FakeGoogleMapsPlatform? platform,
     }) async {
       maps = FakeGoogleMapsPlatform.install();
+      if (platform != null)
+        GoogleMapsFlutterPlatform.instance = maps = platform;
       destination = ValueNotifier(initial);
       addTearDown(destination.dispose);
       await tester.pumpWidget(
@@ -90,6 +108,28 @@ void main() {
       expect(maps.createdMapIds, hasLength(1));
       expect(
         maps.cameraUpdates.single.toJson(),
+        CameraUpdate.newLatLng(const LatLng(35.2, 139.2)).toJson(),
+      );
+    });
+
+    testWidgets('閲覧のみなら、地図の用意が終わる前に変わった目的地にも、中心を移す', (tester) async {
+      final slow = _SlowGoogleMapsPlatform();
+      await pumpMap(
+        tester,
+        canPick: false,
+        initial: Coordinate(latitude: 35.1, longitude: 139.1),
+        platform: slow,
+      );
+
+      destination.value = Coordinate(latitude: 35.2, longitude: 139.2);
+      await tester.pumpAndSettle();
+      expect(slow.cameraUpdates, isEmpty);
+
+      slow.ready.complete();
+      await tester.pumpAndSettle();
+
+      expect(
+        slow.cameraUpdates.single.toJson(),
         CameraUpdate.newLatLng(const LatLng(35.2, 139.2)).toJson(),
       );
     });
