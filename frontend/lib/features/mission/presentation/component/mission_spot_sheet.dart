@@ -56,6 +56,17 @@ class MissionSheetSpot {
   }
 }
 
+/// シートで [index] 番目のスポットを表に出す依頼
+///
+/// 同じスポットを続けて頼めるように、値ではなくインスタンスで区別する。
+class SpotRevealRequest {
+  /// [SpotRevealRequest] を作成する
+  SpotRevealRequest(this.index);
+
+  /// 表に出すスポット
+  final int index;
+}
+
 /// Mission 画面の、スポットを並べるボトムシート
 ///
 /// 高さは「最小 (見出しだけ)」と [maxSize] の 2 段で、それ以上は開かない。
@@ -70,6 +81,7 @@ class MissionSpotSheet extends HookWidget {
     required this.onCapture,
     required this.onShowResult,
     this.capturingIndex,
+    this.revealRequest,
     this.showPlayResultButton = false,
     this.onShowPlayResult,
     super.key,
@@ -96,6 +108,9 @@ class MissionSpotSheet extends HookWidget {
   /// 撮影中のスポット (撮影ボタンを押せなくする)
   final int? capturingIndex;
 
+  /// 新しく渡すと、そのスポットまでめくる (リストならスクロールする)
+  final SpotRevealRequest? revealRequest;
+
   /// 見出しに「プレイ結果を見る」ボタンを出すか
   final bool showPlayResultButton;
 
@@ -119,6 +134,15 @@ class MissionSpotSheet extends HookWidget {
     final listScrollLocked = useRef(false);
     final colorScheme = Theme.of(context).colorScheme;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final goToSpotRef = useRef<ValueChanged<int>?>(null);
+    useEffect(() {
+      final request = revealRequest;
+      if (request == null) return null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) goToSpotRef.value?.call(request.index);
+      });
+      return null;
+    }, [revealRequest]);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -203,6 +227,8 @@ class MissionSpotSheet extends HookWidget {
             listScrollLocked.value = false;
           }
         }
+
+        goToSpotRef.value = goToSpot;
 
         // 見出しの高さが変わったら、最小の高さも合わせる (閉じていれば閉じたまま)
         void onHeaderHeight(double height) {
