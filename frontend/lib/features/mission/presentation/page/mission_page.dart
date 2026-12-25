@@ -442,7 +442,7 @@ class SnapView extends HookConsumerWidget {
 /// [spotIndex] 番目のスポットを撮影する。
 ///
 /// カメラ画面へ移り、撮影と採点が確定したら `missionProgressStore` に保存して
-/// (再開後もプレビューできる)、スポットの結果画面へ進む。
+/// (再開後もプレビューできる)、カメラ画面をスポットの結果画面と入れ替える。
 /// カメラ画面を開いている間に撮影できなくなったら ([MissionPageExtension.captureBlockedReason])、
 /// カメラ画面に理由を出して閉じる。
 Future<void> _captureSpot(
@@ -455,7 +455,10 @@ Future<void> _captureSpot(
   required MissionPageExtension? extension,
 }) async {
   final router = GoRouter.of(context);
-  SpotResultPageArgs? nextSpotResultArgs;
+  late SpotResultPageArgs nextSpotResultArgs;
+  // go_router は、入れ替えた画面 (カメラ) の push を完了させない。
+  // 撮影が確定したら、代わりに結果画面が閉じるのを待つ
+  final resultClosed = Completer<void>();
   final blockedReason = ValueNotifier<String?>(null);
   final progressSubscription =
       extension == null
@@ -471,7 +474,7 @@ Future<void> _captureSpot(
             );
           }, fireImmediately: true);
   try {
-    await router.push<void>(
+    final cameraClosed = router.push<void>(
       '/camera',
       extra: CameraPageArgs(
         title: 'Spot ${spotIndex + 1}',
@@ -538,16 +541,20 @@ Future<void> _captureSpot(
           );
           return true;
         },
+        onCompleted:
+            () => resultClosed.complete(
+              router.pushReplacement<void>(
+                '/spot-result',
+                extra: nextSpotResultArgs,
+              ),
+            ),
       ),
     );
+    await Future.any([cameraClosed, resultClosed.future]);
   } finally {
     // 閉じていくカメラ画面がまだ参照していることがあるので、blockedReason は dispose しない
     progressSubscription?.close();
   }
-  if (!context.mounted || nextSpotResultArgs == null) {
-    return;
-  }
-  await router.push('/spot-result', extra: nextSpotResultArgs);
 }
 
 /// [missionProgressStoreProvider] から最新の進捗を取得する。
