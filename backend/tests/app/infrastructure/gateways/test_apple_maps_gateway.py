@@ -113,6 +113,22 @@ def test_トークンは期限の手前まで使い回す(
     assert http_get.call_count == 2
 
 
+def test_トークンの取得に失敗した直後は待たずに失敗し時間をおいて取り直す(
+    http_get: MagicMock, provider: AppleMapsTokenProvider
+) -> None:
+    """待っていた要求が同じタイムアウトをくり返さないことを確認"""
+    http_get.side_effect = [requests.exceptions.Timeout(), _token("access-1")]
+
+    with pytest.raises(ExternalServiceTimeoutError):
+        provider.get_access_token()
+    with patch("time.time", return_value=NOW + 4), pytest.raises(ExternalServiceError):
+        provider.get_access_token()
+    assert http_get.call_count == 1
+
+    with patch("time.time", return_value=NOW + 5):
+        assert provider.get_access_token() == "access-1"
+
+
 def test_取り直した後のトークンは古い拒否で捨てない(
     http_get: MagicMock, provider: AppleMapsTokenProvider
 ) -> None:
@@ -142,12 +158,13 @@ def test_不正な鍵の中身を例外に出さない(http_get: MagicMock) -> N
 def test_トークン交換のHTTPエラー(
     http_get: MagicMock, provider: AppleMapsTokenProvider, status: int
 ) -> None:
-    """失敗した結果をキャッシュせず、例外にすることを確認"""
+    """例外にし、時間をおけば取り直せることを確認"""
     http_get.side_effect = [_response(status), _token()]
 
     with pytest.raises(ExternalServiceError, match=str(status)):
         provider.get_access_token()
-    assert provider.get_access_token() == "access-1"
+    with patch("time.time", return_value=NOW + 5):
+        assert provider.get_access_token() == "access-1"
 
 
 @pytest.mark.parametrize(

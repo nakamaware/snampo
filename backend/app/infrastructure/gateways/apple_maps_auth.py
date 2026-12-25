@@ -21,6 +21,7 @@ APPLE_MAPS_SERVICE_NAME = "Apple Maps Server API"
 
 _AUTH_TOKEN_TTL_SECONDS = 600
 _EXPIRY_MARGIN_SECONDS = 60
+_FAILURE_COOLDOWN_SECONDS = 5
 
 
 class AppleMapsTokenProvider:
@@ -40,6 +41,7 @@ class AppleMapsTokenProvider:
         self._lock = Lock()
         self._access_token: str | None = None
         self._expires_at = 0.0
+        self._failed_at: float | None = None
 
     def get_access_token(self) -> str:
         """有効なアクセストークンを返す
@@ -48,12 +50,26 @@ class AppleMapsTokenProvider:
             str: アクセストークン
 
         Raises:
-            ExternalServiceError: 署名またはトークンの交換に失敗した場合
+            ExternalServiceError: 署名またはトークンの交換に失敗した場合 (直後の呼び出しを含む)
         """
         with self._lock:
             now = time.time()
             if self._access_token is None or now >= self._expires_at - _EXPIRY_MARGIN_SECONDS:
-                self._access_token, expires_in = self._exchange_token(now)
+                # ロックを待っていた要求が、同じ失敗を1つずつ待ち直さないようにする
+                if (
+                    self._failed_at is not None
+                    and 0 <= now - self._failed_at < _FAILURE_COOLDOWN_SECONDS
+                ):
+                    raise ExternalServiceError(
+                        "Apple Maps access token is unavailable: the last request just failed",
+                        service_name=APPLE_MAPS_SERVICE_NAME,
+                    )
+                try:
+                    self._access_token, expires_in = self._exchange_token(now)
+                except ExternalServiceError:
+                    self._failed_at = time.time()
+                    raise
+                self._failed_at = None
                 self._expires_at = now + expires_in
             return self._access_token
 

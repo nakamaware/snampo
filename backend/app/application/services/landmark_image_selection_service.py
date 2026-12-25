@@ -69,9 +69,10 @@ class LandmarkImageSelectionService:
                 logger.info(f"Successfully selected landmark: {candidate.place_id}")
                 return candidate, image
             except ExternalServiceValidationError:
+                # place_idからは場所が分かるため、本番にも残るWARNINGには出さない
                 logger.warning(
-                    f"Failed to fetch image for candidate {idx + 1}/{len(candidates_to_use)} "
-                    f"(place_id: {candidate.place_id}), trying next candidate"
+                    f"Failed to fetch image for candidate {idx + 1}/{len(candidates_to_use)}, "
+                    "trying next candidate"
                 )
                 continue
 
