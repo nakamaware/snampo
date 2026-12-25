@@ -107,3 +107,18 @@ variable "firebase_android_sha256_hashes" {
   type    = list(string)
   default = []
 }
+
+# バックエンドのログレベル (nullなら環境ごとの既定。devはDEBUG、それ以外はWARNING)
+# コンソールで環境変数を足しても次の適用で消えるため、変えるときはここに渡す
+variable "backend_log_level" {
+  type    = string
+  default = null
+
+  validation {
+    condition = (
+      var.backend_log_level == null ? true :
+      contains(["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"], var.backend_log_level)
+    )
+    error_message = "backend_log_levelにはDEBUG、INFO、WARNING、ERROR、CRITICALのいずれかを指定してください。"
+  }
+}
