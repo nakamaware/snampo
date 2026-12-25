@@ -121,4 +121,9 @@ variable "backend_log_level" {
     )
     error_message = "backend_log_levelにはDEBUG、INFO、WARNING、ERROR、CRITICALのいずれかを指定してください。"
   }
+
+  validation {
+    condition     = !(var.project_env == "prod" && var.backend_log_level == "DEBUG")
+    error_message = "本番 (prod) ではbackend_log_levelにDEBUGを指定できません。"
+  }
 }
