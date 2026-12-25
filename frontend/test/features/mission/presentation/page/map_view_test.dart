@@ -68,6 +68,13 @@ void main() {
       expect(polylinesOf(tester), isEmpty);
     });
 
+    testWidgets('ルートの文字列が壊れていても、線のない地図を出す', (tester) async {
+      await pumpMap(tester, polylines: {MissionSessionKind.solo: 'p'});
+
+      expect(tester.takeException(), isNull);
+      expect(polylinesOf(tester), isEmpty);
+    });
+
     testWidgets('ミッションが変わったら、前のルートを残さずに描き直す', (tester) async {
       const polylines = {
         MissionSessionKind.solo: '_p~iF~ps|U_ulLnnqC',
