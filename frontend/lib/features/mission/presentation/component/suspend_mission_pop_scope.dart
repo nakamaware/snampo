@@ -14,11 +14,17 @@ class SuspendMissionPopScope extends StatelessWidget {
   const SuspendMissionPopScope({
     required this.kind,
     required this.child,
+    this.isEnding = false,
     super.key,
   });
 
   /// ミッションの種類 (ソロのときだけ確認する)
   final MissionSessionKind kind;
+
+  /// 終了の処理中か
+  ///
+  /// 履歴を保存している間に中断すると、履歴に残ったミッションが再開できてしまうので、戻る操作を無視する。
+  final bool isEnding;
 
   /// 包む画面
   final Widget child;
@@ -29,7 +35,7 @@ class SuspendMissionPopScope extends StatelessWidget {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
+        if (didPop || isEnding) return;
         final confirmed = await showConfirmDialog(
           context,
           title: 'ミッションを中断しますか?',

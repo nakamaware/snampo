@@ -5,6 +5,7 @@ import 'package:snampo/core/domain/mission_session_kind.dart';
 import 'package:snampo/core/domain/nickname.dart';
 import 'package:snampo/core/domain/room_code.dart';
 import 'package:snampo/core/presentation/confirm_dialog.dart';
+import 'package:snampo/core/presentation/menu_item_label.dart';
 import 'package:snampo/features/coop/domain/entity/room.dart';
 import 'package:snampo/features/coop/domain/entity/room_member.dart';
 import 'package:snampo/features/coop/presentation/component/coop_mission_effects.dart';
@@ -178,37 +179,21 @@ class _CoopMissionMenu extends ConsumerWidget {
           (_) => [
             PopupMenuItem(
               onTap: () => showRoomInfoSheet(context, roomCode),
-              child: const _MenuItemLabel(icon: Icons.qr_code, label: 'ルーム情報'),
+              child: const MenuItemLabel(icon: Icons.qr_code, label: 'ルーム情報'),
             ),
             PopupMenuItem(
               onTap: () => leaveRoomWithConfirm(context, ref),
-              child: const _MenuItemLabel(icon: Icons.logout, label: 'ルームを抜ける'),
+              child: const MenuItemLabel(icon: Icons.logout, label: 'ルームを抜ける'),
             ),
             if (canEnd)
               PopupMenuItem(
                 onTap: () => _endByHostWithConfirm(context, ref, roomCode),
-                child: const _MenuItemLabel(
+                child: const MenuItemLabel(
                   icon: Icons.flag_outlined,
                   label: 'ゲーム終了',
                 ),
               ),
           ],
-    );
-  }
-}
-
-/// メニューの項目 (アイコンと文言)
-class _MenuItemLabel extends StatelessWidget {
-  const _MenuItemLabel({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [Icon(icon, size: 20), const SizedBox(width: 12), Text(label)],
     );
   }
 }
