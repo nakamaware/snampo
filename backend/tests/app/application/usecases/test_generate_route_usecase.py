@@ -2,6 +2,8 @@
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from app.application.usecases.generate_route_usecase import GenerateRouteUseCase
 from app.config import DIRECTIONS_API_MAX_WAYPOINTS
 from app.domain.services.coordinate_service import calculate_distance as real_calculate_distance
@@ -357,6 +359,38 @@ def test_filter_midpoint_landmark_candidates_place_idと至近距離で除外す
     )
     assert len(filtered) == 1
     assert filtered[0].place_id == "ChIJ_ok"
+
+
+@pytest.mark.parametrize(
+    ("destination_id", "name", "latitude", "is_kept"),
+    [
+        ("apple~1", "中央 公園 \uff21", 35.0010, False),
+        ("apple~1", "別の公園", 35.0010, True),
+        ("apple~1", "中央公園A", 35.0100, True),
+        ("ChIJ_destination", "中央公園A", 35.0010, True),
+    ],
+    ids=["同じ名前で近い", "名前が違う", "同じ名前でも遠い", "目的地がGoogle"],
+)
+def test_Appleの目的地と同じ施設は中間地点の候補から除くこと(
+    destination_id: str, name: str, latitude: float, is_kept: bool
+) -> None:
+    """サービスごとにIDが違っても、同じ施設を2回選ばないことを確認"""
+    destination = Landmark(
+        place_id=destination_id,
+        display_name="中央公園A",
+        coordinate=Coordinate(latitude=35.0, longitude=139.0),
+    )
+    candidate = Landmark(
+        place_id="ChIJ_candidate",
+        display_name=name,
+        coordinate=Coordinate(latitude=latitude, longitude=139.0),
+    )
+
+    filtered = GenerateRouteUseCase._filter_midpoint_landmark_candidates(
+        [candidate], {destination_id}, destination.coordinate, destination
+    )
+
+    assert filtered == ([candidate] if is_kept else [])
 
 
 def test_execute_同一place_idの2つ目のセグメントは中間地点を付与しないこと() -> None:

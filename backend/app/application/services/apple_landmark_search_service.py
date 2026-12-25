@@ -1,6 +1,7 @@
 """Apple Mapsを使うランドマーク検索アプリケーションサービス"""
 
 import logging
+import time
 from collections.abc import Iterator
 from itertools import cycle
 
@@ -12,6 +13,7 @@ from app.application.services.landmark_search_service import LandmarkSearchServi
 from app.config import (
     APPLE_LANDMARK_CIRCLE_QUERIES,
     APPLE_LANDMARK_SEARCH_QUERIES,
+    APPLE_LANDMARK_SEARCH_TIME_LIMIT_SECONDS,
     LANDMARK_DISTANCE_TOLERANCE_PERCENT,
     MIN_SEARCH_RADIUS_M,
 )
@@ -51,7 +53,7 @@ class AppleLandmarkSearchService(LandmarkSearchService):
         1. 検索語を順に変えて、中心地の周りの領域を検索
         2. 検索語を使い切っても足りないときだけ、円周上の点に中心をずらして検索
 
-        どちらも目標件数に達した時点で止めます。
+        どちらも、目標件数に達するか制限時間を過ぎた時点で止めます。
 
         Args:
             center: 中心座標
@@ -71,11 +73,17 @@ class AppleLandmarkSearchService(LandmarkSearchService):
         min_distance = target_distance_m * (1 - tolerance)
         max_distance = target_distance_m * (1 + tolerance)
 
+        deadline = time.monotonic() + APPLE_LANDMARK_SEARCH_TIME_LIMIT_SECONDS
         seen: dict[str, Landmark] = {}
         try:
             for landmarks in self._search_in_order(center, target_distance_m, max_calls):
                 seen = self._add_landmarks(seen, landmarks, min_distance, max_distance, center)
                 if len(seen) >= target_count:
+                    break
+                if time.monotonic() >= deadline:
+                    logger.warning(
+                        "Apple Mapsの検索が制限時間を過ぎたため、残りを省略: %s件", len(seen)
+                    )
                     break
         except ExternalServiceError as error:
             # 上限超過や認証の失敗は次の検索でも続くため、残りの検索はしない

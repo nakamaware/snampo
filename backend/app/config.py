@@ -28,6 +28,7 @@ MIN_SEARCH_RADIUS_M = 50  # Google Maps Nearby Search APIの最小検索半径 (
 PLACES_API_MAX_SEARCH_RADIUS_M = 50000  # Places API searchNearby の最大検索半径 (メートル)
 MIDPOINT_MIN_SEARCH_RADIUS_M = 300  # 中間地点検索の最小半径 (メートル)
 MIDPOINT_DEDUP_MIN_DISTANCE_TO_DESTINATION_M = 10  # 中間地点と最終目的地の重複判定 (メートル)
+SAME_FACILITY_MAX_DISTANCE_M = 300  # 同じ名前の施設を、同じものとみなす距離 (メートル)
 
 # Directions API制約
 DIRECTIONS_API_MAX_WAYPOINTS = 25  # origin/destination を除く waypoint 最大数
@@ -115,6 +116,9 @@ APPLE_LANDMARK_SEARCH_QUERIES = (
 )
 # 上の検索語で足りないときに、円周上の点で順に使う検索語
 APPLE_LANDMARK_CIRCLE_QUERIES = ("公園", "神社", "カフェ", "博物館", "城", "展望台")
+# 目的地の検索を続ける時間 (秒)。過ぎたら次の検索をせず、見つかった分で進む。
+# アプリは30秒で待つのをやめるため、後に続く画像とルートの取得の時間を残す
+APPLE_LANDMARK_SEARCH_TIME_LIMIT_SECONDS = 10
 
 # 環境変数からGoogle APIキーを取得
 GOOGLE_API_KEY = os.environ.get("GOOGLE_API_KEY")

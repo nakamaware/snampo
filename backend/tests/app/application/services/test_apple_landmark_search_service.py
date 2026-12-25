@@ -109,6 +109,27 @@ def test_円周の検索は上限の回数で止める(apple: MagicMock) -> None
     assert queries == [*APPLE_LANDMARK_CIRCLE_QUERIES, *APPLE_LANDMARK_CIRCLE_QUERIES[:2]]
 
 
+def test_制限時間を過ぎたら見つかった分を返す(
+    apple: MagicMock, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """1回4秒かかる検索は、10秒を過ぎた3回目で止めることを確認"""
+    now = 0.0
+
+    def search(query: str, *_: object) -> list[Landmark]:
+        nonlocal now
+        now += 4
+        return [_landmark(query)]
+
+    monkeypatch.setattr(
+        "app.application.services.apple_landmark_search_service.time.monotonic", lambda: now
+    )
+    apple.search_landmarks_in_region.side_effect = search
+
+    assert _search(apple) == list(APPLE_LANDMARK_SEARCH_QUERIES[:3])
+    apple.search_landmarks_near.assert_not_called()
+    assert "制限時間" in caplog.text
+
+
 def test_途中で失敗したら見つかった分を返す(
     apple: MagicMock, caplog: pytest.LogCaptureFixture
 ) -> None:
