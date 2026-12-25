@@ -32,28 +32,39 @@ class CoopMissionPage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final showingSpot = useRef(false);
     final session = ref.watch(coopSessionStoreProvider).value;
+    final viewedSpots = useMemoized(() => <int>{}, [session?.roomCode]);
     if (session == null) {
       return const LobbyPage();
     }
     return LeaveRoomPopScope(
       child: MissionPage.resume(
         kind: MissionSessionKind.coop,
-        extension: _CoopMissionPageExtension(session.roomCode, showingSpot),
+        extension: _CoopMissionPageExtension(
+          session.roomCode,
+          showingSpot,
+          viewedSpots,
+        ),
       ),
     );
   }
 }
 
 class _CoopMissionPageExtension extends MissionPageExtension {
-  const _CoopMissionPageExtension(this.roomCode, this.showingSpot);
+  const _CoopMissionPageExtension(
+    this.roomCode,
+    this.showingSpot,
+    this.viewedSpots,
+  );
 
   final RoomCode roomCode;
   final ObjectRef<bool> showingSpot;
+  final Set<int> viewedSpots;
 
   @override
   Widget wrapBody(BuildContext context, Widget body) => CoopMissionEffects(
     roomCode: roomCode,
     showingSpot: showingSpot,
+    viewedSpots: viewedSpots,
     child: body,
   );
 
@@ -87,6 +98,9 @@ class _CoopMissionPageExtension extends MissionPageExtension {
     return '先に${_readDiscovererName(ref, checkpoint)}さんが発見しました';
   }
 
+  @override
+  void onShowResult(int index) => viewedSpots.add(index);
+
   /// 先を越されたスポットの、発見者の結果画面を開く
   @override
   Future<void> onCaptureBlocked(
@@ -100,6 +114,7 @@ class _CoopMissionPageExtension extends MissionPageExtension {
     spotIndex: index,
     discovererNameOf: (checkpoint) => _readDiscovererName(ref, checkpoint),
     showingSpot: showingSpot,
+    viewedSpots: viewedSpots,
   );
 
   /// 発見者の表示名 (build の外で使う)

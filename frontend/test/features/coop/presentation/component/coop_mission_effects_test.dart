@@ -76,6 +76,7 @@ void main() {
                 (_, _) => CoopMissionEffects(
                   roomCode: code,
                   showingSpot: ObjectRef(false),
+                  viewedSpots: const {},
                   // Mission 画面のように、ミッションと進捗を読んでおく
                   child: Consumer(
                     builder: (context, ref, _) {

@@ -43,6 +43,7 @@ class CoopMissionEffects extends HookConsumerWidget {
   const CoopMissionEffects({
     required this.roomCode,
     required this.showingSpot,
+    required this.viewedSpots,
     required this.child,
     super.key,
   });
@@ -52,6 +53,9 @@ class CoopMissionEffects extends HookConsumerWidget {
 
   /// スポットの結果画面を開いているか (重ねて開かないよう、[openBlockedSpot] と共有する)
   final ObjectRef<bool> showingSpot;
+
+  /// 自分で結果画面を開いたスポット (見終えた結果を、あとから自動でもう一度開かないため)
+  final Set<int> viewedSpots;
 
   /// 中身
   final Widget child;
@@ -106,6 +110,7 @@ class CoopMissionEffects extends HookConsumerWidget {
     required int spotIndex,
     required String? Function(CheckpointProgress checkpoint) discovererNameOf,
     required ObjectRef<bool> showingSpot,
+    required Set<int> viewedSpots,
   }) async {
     final checkpoints =
         ref
@@ -134,6 +139,7 @@ class CoopMissionEffects extends HookConsumerWidget {
           spotIndex: spotIndex,
           discovererName: discovererNameOf(checkpoint),
           showingSpot: showingSpot,
+          viewedSpots: viewedSpots,
         ),
       );
       return;
@@ -157,6 +163,7 @@ class CoopMissionEffects extends HookConsumerWidget {
     required int spotIndex,
     required String? discovererName,
     required ObjectRef<bool> showingSpot,
+    required Set<int> viewedSpots,
   }) async {
     final opensByDiscovery = Completer<bool>();
     void complete({required bool byDiscovery}) {
@@ -189,6 +196,7 @@ class CoopMissionEffects extends HookConsumerWidget {
       subscription.close();
     }
     if (isHandled ||
+        viewedSpots.contains(spotIndex) ||
         !context.mounted ||
         !_canShowSpotResult(context, showingSpot)) {
       return;
@@ -230,14 +238,16 @@ class CoopMissionEffects extends HookConsumerWidget {
   /// 他の人が発見したスポットの結果画面を開く
   ///
   /// Mission 画面が前面にあるときだけ開く (撮影中やほかのスポットの結果画面を見ている間は
-  /// 割り込まず、お知らせだけにする)。
+  /// 割り込まず、お知らせだけにする)。自分で先に開いて見た結果も開かない。
   static void _openDiscoveredSpot(
     BuildContext context,
     WidgetRef ref,
     CoopDiscoveryEvent discovery,
     ObjectRef<bool> showingSpot,
+    Set<int> viewedSpots,
   ) {
-    if (!_canShowSpotResult(context, showingSpot)) {
+    if (viewedSpots.contains(discovery.spotIndex) ||
+        !_canShowSpotResult(context, showingSpot)) {
       return;
     }
     final args = _spotResultArgs(
@@ -265,6 +275,7 @@ class CoopMissionEffects extends HookConsumerWidget {
     FinishReason? finishReason,
     ObjectRef<_FinalSpotPhase> finalSpot,
     ObjectRef<bool> showingSpot,
+    Set<int> viewedSpots,
   ) async {
     if (showingSpot.value) return;
     if (finishReason != FinishReason.allCleared ||
@@ -302,8 +313,10 @@ class CoopMissionEffects extends HookConsumerWidget {
               discovererDisplayName: discovery.discovererName,
               closeLabel: finalSpotCloseLabel,
             );
-    // 自分で撮影した (結果を見た) スポットなら開かない
-    if (args == null || args.checkpoint.userPhotoPath != null) {
+    // 自分で撮影したか、自分で開いて結果を見たスポットなら開かない
+    if (args == null ||
+        args.checkpoint.userPhotoPath != null ||
+        viewedSpots.contains(args.spotIndex)) {
       context.go('/coop/result');
       return;
     }
@@ -344,7 +357,13 @@ class CoopMissionEffects extends HookConsumerWidget {
         discovery,
       ) {
         if (discovery != null) {
-          _openDiscoveredSpot(context, ref, discovery, showingSpot);
+          _openDiscoveredSpot(
+            context,
+            ref,
+            discovery,
+            showingSpot,
+            viewedSpots,
+          );
         }
       });
 
@@ -365,7 +384,7 @@ class CoopMissionEffects extends HookConsumerWidget {
     useEffect(() {
       if (finished == null || !isCurrent) return null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        // 撮影した人は、カメラを閉じた直後にスポットの結果画面を開く。その間に移らないよう、
+        // 先を越された人は、カメラを閉じた直後にスポットの結果画面を開く。その間に移らないよう、
         // 次のフレームでも前面にあるときだけ移る
         if (context.mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
           unawaited(
@@ -376,6 +395,7 @@ class CoopMissionEffects extends HookConsumerWidget {
               finished.reason,
               finalSpot,
               showingSpot,
+              viewedSpots,
             ),
           );
         }

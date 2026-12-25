@@ -420,6 +420,7 @@ class SnapView extends HookConsumerWidget {
       onShowResult: (index) {
         final checkpoint = checkpointAt(index);
         if (checkpoint == null) return;
+        extension?.onShowResult(index);
         context.push(
           '/spot-result',
           extra: SpotResultPageArgs(
@@ -653,6 +654,9 @@ abstract class MissionPageExtension {
     WidgetRef ref, {
     required int index,
   }) async {}
+
+  /// シートから [index] 番目のスポットの結果画面を開くとき
+  void onShowResult(int index) {}
 
   /// 撮影してから [onCheckpointCompleted] が完了するまでに表示する文言
   String get captureLoadingMessage => '採点中...';

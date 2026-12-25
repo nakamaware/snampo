@@ -274,6 +274,65 @@ void main() {
       expect(find.text('カメラ 撮影できる'), findsOneWidget);
     });
 
+    /// サムネの取得中にカメラ画面を閉じ、シートから自分で結果画面を開いて閉じる
+    Future<void> viewResultByMyself(WidgetTester tester) async {
+      await closeCamera(tester);
+      await tester.tap(find.text('結果を見る').hitTestable().first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('結果 0 null null'));
+      await tester.pumpAndSettle();
+      expect(find.text('ミッション'), findsOneWidget);
+    }
+
+    testWidgets('自分で結果を見終えたスポットは、サムネが届いても開き直さない', (tester) async {
+      await openCamera(tester);
+      progress.reflect(0, _found);
+      await tester.pumpAndSettle();
+      await viewResultByMyself(tester);
+
+      progress.reflect(0, _foundWithThumb);
+      store.discover(0);
+      await tester.pumpAndSettle();
+      expect(find.text('ミッション'), findsOneWidget);
+    });
+
+    testWidgets('自分で結果を見終えたスポットは、サムネが届かないまま 10 秒たっても開き直さない', (tester) async {
+      await openCamera(tester);
+      progress.reflect(0, _found);
+      await tester.pumpAndSettle();
+      await viewResultByMyself(tester);
+
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      expect(find.text('ミッション'), findsOneWidget);
+    });
+
+    testWidgets('最後のスポットの結果を自分で見終えていたら、開き直さずにプレイ結果へ移る', (tester) async {
+      await openCamera(
+        tester,
+        checkpoints: const [
+          null,
+          _foundWithThumb,
+          _foundWithThumb,
+          _foundWithThumb,
+        ],
+      );
+      progress.reflect(0, _found);
+      await tester.pumpAndSettle();
+      await viewResultByMyself(tester);
+
+      progress.reflect(0, _foundWithThumb);
+      store.discoverLast(0);
+      roomUpdates.add(
+        fourSpotRoom(status: RoomStatus.finished).copyWith(
+          expiresAt: DateTime.now().add(const Duration(hours: 1)),
+          finishReason: FinishReason.allCleared,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('プレイ結果'), findsOneWidget);
+    });
+
     testWidgets('サムネを取得できないまま開いて閉じたら、もう一度は開かない', (tester) async {
       await openCamera(tester);
       progress.reflect(0, _found);
