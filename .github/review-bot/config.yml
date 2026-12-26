@@ -1,6 +1,7 @@
 # PRレビューBotの設定。書いていない項目はBotの既定値になる。
 
-# enforce: 承認と変更の依頼も本当に出す (comment にすると、指摘のコメントだけに戻る)
+# enforce: 承認と変更の依頼も本当に出す。comment にすると、指摘のコメントだけに戻る
+# (出ている承認と変更の依頼は、次の push まで残る。急ぐときは手で取り下げる)
 mode: enforce
 
 # 既定ではBotが作ったPRを読まないため、読んでほしいBotをここに並べる
@@ -8,9 +9,34 @@ trusted_bots:
   - "dependabot[bot]"
   - "openbotgit[bot]"
 
-# 自動生成のファイルは読まない (書くと既定の一覧が置き換わるため、既定の3つも含める)
-ignore_paths:
-  - "**/*.lock"
-  - "**/*.g.dart"
-  - "**/*.freezed.dart"
-  - "packages/snampo_api/**"
+# 読まないファイルはなし。項目ごと消すと既定値に戻り、ロックファイルや自動生成のファイルを読まないまま承認しうる
+ignore_paths: []
+
+# 変えたらBotは承認せず、メンバーに回すファイル (書くと既定の一覧が置き換わるため、既定のものも含める)
+risky_paths:
+  # このリポジトリで足したもの
+  - "codemagic.yaml"
+  - "functions/**"
+  # Botの既定値
+  - ".github/**"
+  - "terraform/**"
+  - "**/auth/**"
+  - "**/*secret*"
+  - "**/.env*"
+  - "**/migrations/**"
+  - "**/firestore.rules"
+  - "**/storage.rules"
+  - "**/Dockerfile"
+  - "**/CLAUDE*.md"
+  - "**/AGENTS*.md"
+  - "**/GEMINI.md"
+  - "**/.claude/**"
+  - "**/.codex/**"
+  - "**/.cursor/**"
+  - "**/.gemini/**"
+  - "**/.agents/**"
+  - "**/.opencode/**"
+  - "**/opencode.json*"
+  - "**/.pi/**"
+  - "**/.mcp.json"
+  - "**/.cursorrules"
