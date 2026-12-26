@@ -1,0 +1,16 @@
+# PRレビューBotの設定。書いていない項目はBotの既定値になる。
+
+# comment: 指摘をコメントするだけで、承認や変更の依頼は出さない
+mode: comment
+
+# 既定ではBotが作ったPRを読まないため、読んでほしいBotをここに並べる
+trusted_bots:
+  - "dependabot[bot]"
+  - "openbotgit[bot]"
+
+# 自動生成のファイルは読まない (書くと既定の一覧が置き換わるため、既定の3つも含める)
+ignore_paths:
+  - "**/*.lock"
+  - "**/*.g.dart"
+  - "**/*.freezed.dart"
+  - "packages/snampo_api/**"
