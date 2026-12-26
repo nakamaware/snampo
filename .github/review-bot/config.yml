@@ -1,7 +1,7 @@
 # PRレビューBotの設定。書いていない項目はBotの既定値になる。
 
-# comment: 指摘をコメントするだけで、承認や変更の依頼は出さない
-mode: comment
+# enforce: 承認と変更の依頼も本当に出す (comment にすると、指摘のコメントだけに戻る)
+mode: enforce
 
 # 既定ではBotが作ったPRを読まないため、読んでほしいBotをここに並べる
 trusted_bots:
