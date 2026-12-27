@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:snampo/core/domain/coordinate.dart';
+import 'package:snampo/core/domain/image_coordinate.dart';
+import 'package:snampo/core/domain/mission_session_kind.dart';
 import 'package:snampo/features/mission/application/usecase/evaluate_spot_proximity_use_case.dart';
 import 'package:snampo/features/mission/di/mission_provider.dart';
 import 'package:snampo/features/mission/domain/entity/mission_entity.dart';
 import 'package:snampo/features/mission/domain/entity/mission_progress_entity.dart';
 import 'package:snampo/features/mission/domain/entity/spot_proximity_state.dart';
-import 'package:snampo/features/mission/domain/value_object/coordinate.dart';
-import 'package:snampo/features/mission/domain/value_object/image_coordinate.dart';
 import 'package:snampo/features/mission/presentation/store/mission_progress_store.dart';
 
 part 'spot_proximity_store.g.dart';
@@ -43,14 +44,14 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
       _alertEventController.stream;
 
   @override
-  SpotProximityState? build() {
+  SpotProximityState? build(MissionSessionKind kind) {
     ref.onDispose(() {
       _stopTracking();
       _alertEventController.close();
     });
 
     // 写真撮影等によるミッション進捗更新を監視し、タイマーキャンセルや状態更新を行う
-    ref.listen(missionProgressStoreProvider, (prev, next) {
+    ref.listen(missionProgressStoreProvider(kind), (prev, next) {
       _onProgressUpdated(next.value);
     });
 
@@ -145,7 +146,7 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
     if (mission == null) return;
 
     final spots = [...mission.waypoints, mission.destination];
-    final progress = ref.read(missionProgressStoreProvider).value;
+    final progress = ref.read(missionProgressStoreProvider(kind)).value;
     final targetIndex = _resolveCurrentTargetIndex(progress, spots.length);
 
     if (targetIndex == null) {
@@ -199,9 +200,10 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
         _departureTimer?.cancel();
         _departureTimer = Timer(
           Duration(
-            seconds: ref
-                .read(evaluateSpotProximityUseCaseProvider)
-                .departureDurationSeconds,
+            seconds:
+                ref
+                    .read(evaluateSpotProximityUseCaseProvider)
+                    .departureDurationSeconds,
           ),
           () => _onTimerExpired(targetIndex, spots),
         );
@@ -234,7 +236,7 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
     if (state!.status != SpotProximityStatus.departing) return;
 
     // 最新の進捗を再確認（タイマー発火までに撮影が完了していないか）
-    final progress = ref.read(missionProgressStoreProvider).value;
+    final progress = ref.read(missionProgressStoreProvider(kind)).value;
     final isPhotoTaken =
         progress != null &&
         targetIndex < progress.checkpoints.length &&
@@ -257,13 +259,14 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
   /// 通知を発火する
   void _triggerNotification(int targetIndex, List<ImageCoordinate> spots) {
     final spot = spots[targetIndex];
-    final spotName = targetIndex < spots.length - 1
-        ? (spot.name != null && spot.name!.isNotEmpty
-              ? 'Spot ${targetIndex + 1} (${spot.name})'
-              : 'Spot ${targetIndex + 1}')
-        : (spot.name != null && spot.name!.isNotEmpty
-              ? '目的地 (${spot.name})'
-              : '目的地');
+    final spotName =
+        targetIndex < spots.length - 1
+            ? (spot.name != null && spot.name!.isNotEmpty
+                ? 'Spot ${targetIndex + 1} (${spot.name})'
+                : 'Spot ${targetIndex + 1}')
+            : (spot.name != null && spot.name!.isNotEmpty
+                ? '目的地 (${spot.name})'
+                : '目的地');
 
     _alertEventController.add(
       SpotDepartureAlertEvent(spotIndex: targetIndex, spotName: spotName),

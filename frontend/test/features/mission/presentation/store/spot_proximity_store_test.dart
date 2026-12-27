@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:snampo/core/domain/coordinate.dart';
+import 'package:snampo/core/domain/image_coordinate.dart';
+import 'package:snampo/core/domain/mission_session_kind.dart';
 import 'package:snampo/features/mission/application/interface/location_service.dart';
 import 'package:snampo/features/mission/application/interface/notification_service.dart';
 import 'package:snampo/features/mission/di/mission_provider.dart';
 import 'package:snampo/features/mission/domain/entity/mission_entity.dart';
 import 'package:snampo/features/mission/domain/entity/mission_progress_entity.dart';
 import 'package:snampo/features/mission/domain/entity/spot_proximity_state.dart';
-import 'package:snampo/features/mission/domain/value_object/coordinate.dart';
-import 'package:snampo/features/mission/domain/value_object/image_coordinate.dart';
 import 'package:snampo/features/mission/presentation/store/mission_progress_store.dart';
 import 'package:snampo/features/mission/presentation/store/spot_proximity_store.dart';
 
@@ -64,7 +65,7 @@ class FakeNotificationService implements INotificationService {
 
 class FakeMissionProgressStoreNotifier extends MissionProgressStoreNotifier {
   @override
-  Future<MissionProgressEntity?> build() async => null;
+  Future<MissionProgressEntity?> build(MissionSessionKind kind) async => null;
 
   void setProgress(MissionProgressEntity? progress) {
     state = AsyncData(progress);
@@ -119,7 +120,9 @@ void main() {
 
     test('startMonitoring で位置情報を受信し、最接近から離脱して60秒経過で通知イベントが発火する', () {
       fakeAsync((async) {
-        final notifier = container.read(spotProximityStoreProvider.notifier);
+        final notifier = container.read(
+          spotProximityStoreProvider(MissionSessionKind.solo).notifier,
+        );
 
         SpotDepartureAlertEvent? receivedEvent;
         final sub = notifier.alertEvents.listen((event) {
@@ -134,7 +137,9 @@ void main() {
         );
         async.flushMicrotasks();
 
-        final state1 = container.read(spotProximityStoreProvider);
+        final state1 = container.read(
+          spotProximityStoreProvider(MissionSessionKind.solo),
+        );
         expect(state1, isNotNull);
         expect(state1!.spotIndex, 0);
         expect(state1.status, SpotProximityStatus.approaching);
@@ -145,7 +150,9 @@ void main() {
         );
         async.flushMicrotasks();
 
-        final state2 = container.read(spotProximityStoreProvider);
+        final state2 = container.read(
+          spotProximityStoreProvider(MissionSessionKind.solo),
+        );
         expect(state2!.status, SpotProximityStatus.approaching);
         expect(state2.minDistanceMeters! < state1.minDistanceMeters!, isTrue);
 
@@ -155,7 +162,9 @@ void main() {
         );
         async.flushMicrotasks();
 
-        final state3 = container.read(spotProximityStoreProvider);
+        final state3 = container.read(
+          spotProximityStoreProvider(MissionSessionKind.solo),
+        );
         expect(state3!.status, SpotProximityStatus.departing);
         expect(receivedEvent, isNull);
 
@@ -174,7 +183,9 @@ void main() {
         expect(fakeNotificationService.lastTitle, contains('写真の撮り忘れはありませんか？'));
         expect(fakeNotificationService.lastBody, contains('Spot 1'));
 
-        final state4 = container.read(spotProximityStoreProvider);
+        final state4 = container.read(
+          spotProximityStoreProvider(MissionSessionKind.solo),
+        );
         expect(state4!.status, SpotProximityStatus.notified);
 
         sub.cancel();
@@ -183,7 +194,9 @@ void main() {
 
     test('離脱カウントダウン中に再接近した場合、タイマーが破棄され通知は発火しない', () {
       fakeAsync((async) {
-        final notifier = container.read(spotProximityStoreProvider.notifier);
+        final notifier = container.read(
+          spotProximityStoreProvider(MissionSessionKind.solo).notifier,
+        );
 
         SpotDepartureAlertEvent? receivedEvent;
         final sub = notifier.alertEvents.listen((event) {
@@ -205,7 +218,9 @@ void main() {
         async.flushMicrotasks();
 
         expect(
-          container.read(spotProximityStoreProvider)!.status,
+          container
+              .read(spotProximityStoreProvider(MissionSessionKind.solo))!
+              .status,
           SpotProximityStatus.departing,
         );
 
@@ -217,7 +232,9 @@ void main() {
         async.flushMicrotasks();
 
         expect(
-          container.read(spotProximityStoreProvider)!.status,
+          container
+              .read(spotProximityStoreProvider(MissionSessionKind.solo))!
+              .status,
           SpotProximityStatus.approaching,
         );
 
@@ -231,7 +248,9 @@ void main() {
 
     test('離脱カウントダウン中に写真撮影が完了した場合（進捗更新）、タイマーが破棄され60秒経過しても通知は発火しない', () {
       fakeAsync((async) {
-        final notifier = container.read(spotProximityStoreProvider.notifier);
+        final notifier = container.read(
+          spotProximityStoreProvider(MissionSessionKind.solo).notifier,
+        );
 
         SpotDepartureAlertEvent? receivedEvent;
         final sub = notifier.alertEvents.listen((event) {
@@ -253,14 +272,20 @@ void main() {
         async.flushMicrotasks();
 
         expect(
-          container.read(spotProximityStoreProvider)!.status,
+          container
+              .read(spotProximityStoreProvider(MissionSessionKind.solo))!
+              .status,
           SpotProximityStatus.departing,
         );
 
         // 3. 30秒後、位置情報イベントがないまま写真撮影完了（進捗更新）
         async.elapse(const Duration(seconds: 30));
         final progressNotifier =
-            container.read(missionProgressStoreProvider.notifier)
+            container.read(
+                  missionProgressStoreProvider(
+                    MissionSessionKind.solo,
+                  ).notifier,
+                )
                 as FakeMissionProgressStoreNotifier;
 
         final completedProgress = MissionProgressEntity(
@@ -273,9 +298,16 @@ void main() {
         async.flushMicrotasks();
 
         // 次のスポット（インデックス1: 目的地）へ遷移し、状態が initial にリセットされている
-        expect(container.read(spotProximityStoreProvider)!.spotIndex, 1);
         expect(
-          container.read(spotProximityStoreProvider)!.status,
+          container
+              .read(spotProximityStoreProvider(MissionSessionKind.solo))!
+              .spotIndex,
+          1,
+        );
+        expect(
+          container
+              .read(spotProximityStoreProvider(MissionSessionKind.solo))!
+              .status,
           SpotProximityStatus.initial,
         );
 
@@ -291,11 +323,15 @@ void main() {
     test('全スポット完了時に監視が自動停止する', () {
       fakeAsync((async) {
         container
-            .read(spotProximityStoreProvider.notifier)
+            .read(spotProximityStoreProvider(MissionSessionKind.solo).notifier)
             .startMonitoring(testMission);
 
         final progressNotifier =
-            container.read(missionProgressStoreProvider.notifier)
+            container.read(
+                  missionProgressStoreProvider(
+                    MissionSessionKind.solo,
+                  ).notifier,
+                )
                 as FakeMissionProgressStoreNotifier;
 
         // Spot 1 & 目的地の両方が完了
@@ -310,14 +346,17 @@ void main() {
         async.flushMicrotasks();
 
         // 全スポット完了で監視停止（state が null）
-        expect(container.read(spotProximityStoreProvider), isNull);
+        expect(
+          container.read(spotProximityStoreProvider(MissionSessionKind.solo)),
+          isNull,
+        );
       });
     });
 
     test('通知発火後に写真撮影が完了した場合、発火済み通知がキャンセルされる', () {
       fakeAsync((async) {
         container
-            .read(spotProximityStoreProvider.notifier)
+            .read(spotProximityStoreProvider(MissionSessionKind.solo).notifier)
             .startMonitoring(testMission);
 
         // 1. 至近距離
@@ -338,7 +377,11 @@ void main() {
 
         // 4. 通知発火後に写真撮影が完了（進捗更新）
         final progressNotifier =
-            container.read(missionProgressStoreProvider.notifier)
+            container.read(
+                  missionProgressStoreProvider(
+                    MissionSessionKind.solo,
+                  ).notifier,
+                )
                 as FakeMissionProgressStoreNotifier;
         final completedProgress = MissionProgressEntity(
           startedAt: DateTime.now(),
@@ -357,19 +400,26 @@ void main() {
 
     test('stopMonitoring でタイマーとストリームが破棄され状態がnullになる', () {
       container
-          .read(spotProximityStoreProvider.notifier)
+          .read(spotProximityStoreProvider(MissionSessionKind.solo).notifier)
           .startMonitoring(testMission);
       fakeLocationService.controller.add(
         Coordinate(latitude: 35.6803, longitude: 139.7671),
       );
 
-      container.read(spotProximityStoreProvider.notifier).stopMonitoring();
-      expect(container.read(spotProximityStoreProvider), isNull);
+      container
+          .read(spotProximityStoreProvider(MissionSessionKind.solo).notifier)
+          .stopMonitoring();
+      expect(
+        container.read(spotProximityStoreProvider(MissionSessionKind.solo)),
+        isNull,
+      );
     });
 
     test('stopMonitoring 後に再度 startMonitoring しても alertEvents が機能する', () {
       fakeAsync((async) {
-        final notifier = container.read(spotProximityStoreProvider.notifier);
+        final notifier = container.read(
+          spotProximityStoreProvider(MissionSessionKind.solo).notifier,
+        );
         notifier.startMonitoring(testMission);
         notifier.stopMonitoring();
 
@@ -401,7 +451,9 @@ void main() {
 
     test('位置情報ストリームでエラーが発生した際、トラッキングが安全に停止される', () {
       fakeAsync((async) {
-        final notifier = container.read(spotProximityStoreProvider.notifier);
+        final notifier = container.read(
+          spotProximityStoreProvider(MissionSessionKind.solo).notifier,
+        );
         notifier.startMonitoring(testMission);
 
         // 初回位置情報を送信して状態を生成
@@ -410,7 +462,9 @@ void main() {
         );
         async.flushMicrotasks();
 
-        final stateBeforeError = container.read(spotProximityStoreProvider);
+        final stateBeforeError = container.read(
+          spotProximityStoreProvider(MissionSessionKind.solo),
+        );
         expect(stateBeforeError, isNotNull);
 
         // エラーを送信してマイクロタスクを実行
@@ -423,7 +477,9 @@ void main() {
         );
         async.flushMicrotasks();
 
-        final stateAfterSubsequent = container.read(spotProximityStoreProvider);
+        final stateAfterSubsequent = container.read(
+          spotProximityStoreProvider(MissionSessionKind.solo),
+        );
         expect(stateAfterSubsequent, equals(stateBeforeError));
       });
     });
@@ -431,7 +487,9 @@ void main() {
     test('通知の送信やキャンセルが例外を投げても、エラーが回収され監視処理がクラッシュしない', () {
       fakeAsync((async) {
         fakeNotificationService.shouldThrow = true;
-        final notifier = container.read(spotProximityStoreProvider.notifier);
+        final notifier = container.read(
+          spotProximityStoreProvider(MissionSessionKind.solo).notifier,
+        );
         notifier.startMonitoring(testMission);
 
         // 接近 -> 離脱 -> 60秒（通知発火）

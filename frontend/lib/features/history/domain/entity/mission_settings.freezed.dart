@@ -176,7 +176,7 @@ return destination(_that.destination);case _:
 
 class MissionSettingsRandom implements MissionSettings {
   const MissionSettingsRandom({required this.radius});
-  
+
 
  final  Radius radius;
 
@@ -242,7 +242,7 @@ as Radius,
 
 class MissionSettingsDestination implements MissionSettings {
   const MissionSettingsDestination({required this.destination});
-  
+
 
  final  Coordinate destination;
 
