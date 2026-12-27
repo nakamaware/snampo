@@ -29,7 +29,9 @@ class SpotDepartureAlertEvent {
 
 /// 撮らずにスポットから離れたことを見つけて、この端末に通知するストア
 ///
-/// スポットは番号の順に回る想定で、未クリア・未通知のうち番号が一番小さいスポットだけを監視する。
+/// スポットは番号の順に回る想定で、未クリアのうち番号が一番小さいスポットだけを監視する。
+/// 通知したあとも、クリアするまで次のスポットへは進まない。通知を受けて戻る人に、次のスポットから
+/// 離れたと通知しないため。
 /// 見るのはこの端末の位置だけで、協力プレイでも位置は共有しない。そのため、通知は離れた本人にだけ届く。
 /// 他の人のクリアも進捗に入るので、クリア済みとして扱う。
 @Riverpod(keepAlive: true)
@@ -104,11 +106,12 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
     state = target == null ? null : SpotProximityState(spotIndex: target);
   }
 
-  /// 監視するスポットの番号 (進捗を読み込んでいないか、残っていなければ null)
+  /// 監視するスポットの番号 (進捗を読み込んでいないか、残っていないか、通知済みなら null)
   int? _targetIndex(MissionEntity mission, MissionProgressEntity? progress) {
     if (progress == null) return null;
     for (var i = 0; i < mission.spots.length; i++) {
-      if (!_isCleared(progress, i) && !_notifiedIndexes.contains(i)) return i;
+      if (_isCleared(progress, i)) continue;
+      return _notifiedIndexes.contains(i) ? null : i;
     }
     return null;
   }
@@ -144,7 +147,7 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
     }
   }
 
-  /// [index] 番目のスポットから離れたことを知らせて、次のスポットの監視へ進む
+  /// [index] 番目のスポットから離れたことを知らせる
   void _notify(int index) {
     // 場所の名前は答えになるので、発見するまで見せない (スポットの一覧と同じ)
     final spotName = 'Spot ${index + 1}';
@@ -190,7 +193,10 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
   }
 
   /// 位置情報が使えなくなったら監視を止めて、使えるようになるのを待つ
-  void _onPositionError() {
+  ///
+  /// 使えるのにエラーになったら待たない。Android で「位置情報の精度」の確認を断った場合で、
+  /// 監視を始め直すたびに同じ確認が出てしまうため。
+  Future<void> _onPositionError() async {
     _stopTracking();
     final current = state;
     if (current?.status == SpotProximityStatus.departing) {
@@ -200,16 +206,25 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
         maxDistanceMeters: null,
       );
     }
+    if (await _isLocationAvailable() || !ref.mounted) return;
+    // 確かめている間に、監視を止めたか始め直した
+    if (_mission == null ||
+        _positionSubscription != null ||
+        _recoveryTimer != null) {
+      return;
+    }
     _waitForRecovery();
   }
+
+  Future<bool> _isLocationAvailable() => ref
+      .read(locationServiceProvider)
+      .isAvailable()
+      .catchError((Object _) => false);
 
   void _waitForRecovery() {
     late final Timer timer;
     timer = Timer(_recoveryInterval, () async {
-      final isAvailable = await ref
-          .read(locationServiceProvider)
-          .isAvailable()
-          .catchError((Object _) => false);
+      final isAvailable = await _isLocationAvailable();
       // 確かめている間に、監視を止めたか始め直した
       if (!identical(_recoveryTimer, timer)) return;
       _recoveryTimer = null;

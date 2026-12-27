@@ -249,19 +249,21 @@ void main() {
       });
     });
 
-    test('通知したスポットは対象から外し、次の番号へ進む', () {
+    test('通知したあとは、クリアするまで次の番号へ進まず、もう一度は通知しない', () {
       monitor((async, store, alerts) {
         arrive(async, 0);
         arrive(async, 50);
         async.elapse(minute);
-        expect(stateOf()!.spotIndex, 1);
+        expect(stateOf(), isNull);
 
         arrive(async, 0);
         arrive(async, 50);
         async.elapse(minute);
-
         expect(alerts, hasLength(1));
         expect(notifications.showCount, 1);
+
+        setCheckpoints(async, [_own, null]);
+        expect(stateOf()!.spotIndex, 1);
       });
     });
 
@@ -322,6 +324,24 @@ void main() {
         async.elapse(minute);
 
         expect(alerts, isEmpty);
+      });
+    });
+
+    test('通知を受けて Spot 1 へ戻るときに、近くまで来ていた次のスポットから離れたとき', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 340);
+        async.elapse(minute);
+        expect(alerts.single.spotIndex, 0);
+
+        arrive(async, 340);
+        arrive(async, 200);
+        async.elapse(minute);
+        arrive(async, 0);
+        setCheckpoints(async, [_own, null]);
+        async.elapse(minute);
+
+        expect(alerts, hasLength(1));
       });
     });
 
@@ -402,19 +422,29 @@ void main() {
   });
 
   group('監視の開始と停止', () {
-    test('止めると、タイマーと表示中の通知がなくなる', () {
+    test('止めると、表示中の通知がなくなる', () {
       monitor((async, store, alerts) {
         arrive(async, 0);
         arrive(async, 50);
         async.elapse(minute);
-        arrive(async, 420);
-        arrive(async, 370);
+        expect(notifications.shown, isNotEmpty);
+
+        store.stopMonitoring();
+        async.flushMicrotasks();
+
+        expect(stateOf(), isNull);
+        expect(notifications.shown, isEmpty);
+      });
+    });
+
+    test('60 秒を計っている間に止めると、通知しない', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
         store.stopMonitoring();
         async.elapse(minute);
 
-        expect(stateOf(), isNull);
-        expect(alerts, hasLength(1));
-        expect(notifications.shown, isEmpty);
+        expect(alerts, isEmpty);
       });
     });
 
@@ -477,6 +507,18 @@ void main() {
         async.elapse(minute);
 
         expect(alerts, hasLength(1));
+      });
+    });
+
+    test('位置情報を使えるのにエラーが起きたら、再開を試みない', () {
+      // Android で「位置情報の精度」の確認を断った場合。再開すると、また確認が出る
+      monitor((async, store, alerts) {
+        location.controller.addError(Exception('declined'));
+        async
+          ..flushMicrotasks()
+          ..elapse(minute);
+
+        expect(location.controller.hasListener, isFalse);
       });
     });
 
