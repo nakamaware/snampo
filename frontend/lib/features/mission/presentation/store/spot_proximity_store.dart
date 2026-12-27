@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:snampo/core/domain/coordinate.dart';
 import 'package:snampo/core/domain/mission_session_kind.dart';
+import 'package:snampo/features/mission/application/interface/location_service.dart';
 import 'package:snampo/features/mission/di/mission_provider.dart';
 import 'package:snampo/features/mission/domain/entity/mission_entity.dart';
 import 'package:snampo/features/mission/domain/entity/mission_progress_entity.dart';
@@ -77,6 +78,10 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
     _mission = mission;
     // 離れてから許可を求めても間に合わないので、始めるときに求める
     _runNotificationOperation(ref.read(notificationServiceProvider).initialize);
+    // 通知を出したままアプリが終了すると残るので、前回の分を消す
+    for (var i = 0; i < mission.spots.length; i++) {
+      _cancelNotification(i);
+    }
     _syncTarget(ref.read(missionProgressStoreProvider(kind)).value);
     _startTracking();
   }
@@ -137,14 +142,14 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
     );
     state = next;
 
-    if (next.status == current.status) return;
-    _cancelTimer();
-    if (next.status == SpotProximityStatus.departing) {
-      _departureTimer = Timer(
-        useCase.departureDuration,
-        () => _notify(current.spotIndex),
-      );
+    if (next.status != SpotProximityStatus.departing) {
+      _cancelTimer();
+      return;
     }
+    _departureTimer ??= Timer(
+      useCase.departureDuration,
+      () => _notify(current.spotIndex),
+    );
   }
 
   /// [index] 番目のスポットから離れたことを知らせる
@@ -189,24 +194,25 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
     _positionSubscription = ref
         .read(locationServiceProvider)
         .getPositionStream()
-        .listen(_onPositionUpdate, onError: (Object _) => _onPositionError());
+        .listen(_onPositionUpdate, onError: _onPositionError);
   }
 
   /// 位置情報が使えなくなったら監視を止めて、使えるようになるのを待つ
   ///
-  /// 使えるのにエラーになったら待たない。Android で「位置情報の精度」の確認を断った場合で、
-  /// 監視を始め直すたびに同じ確認が出てしまうため。
-  Future<void> _onPositionError() async {
+  /// 使えるのに [LocationUnavailableException] になったら待たない。Android で「位置情報の精度」の
+  /// 確認を断った場合で、監視を始め直すたびに同じ確認が出てしまうため。
+  Future<void> _onPositionError(Object error) async {
     _stopTracking();
     final current = state;
     if (current?.status == SpotProximityStatus.departing) {
-      // 再開したあとも離れていれば、通知までの時間を計り直す
-      state = current!.copyWith(
-        status: SpotProximityStatus.approaching,
-        maxDistanceMeters: null,
-      );
+      // 再開して最初の位置で、まだ離れていれば通知までの時間を計り直し、戻っていれば取り消す。
+      // 止まっている間に動いたかもしれないので、前の距離は平均に入れない
+      state = current!.copyWith(recentDistances: const []);
     }
-    if (await _isLocationAvailable() || !ref.mounted) return;
+    if (error is LocationUnavailableException && await _isLocationAvailable()) {
+      return;
+    }
+    if (!ref.mounted) return;
     // 確かめている間に、監視を止めたか始め直した
     if (_mission == null ||
         _positionSubscription != null ||

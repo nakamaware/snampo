@@ -11,9 +11,11 @@ import 'package:snampo/features/coop/presentation/component/coop_mission_effects
 import 'package:snampo/features/coop/presentation/store/coop_mission_store.dart';
 import 'package:snampo/features/coop/presentation/store/coop_room_streams.dart';
 import 'package:snampo/features/mission/domain/entity/mission_progress_entity.dart';
+import 'package:snampo/features/mission/domain/entity/spot_proximity_state.dart';
 import 'package:snampo/features/mission/presentation/page/spot_result_page.dart';
 import 'package:snampo/features/mission/presentation/store/mission_progress_store.dart';
 import 'package:snampo/features/mission/presentation/store/persisted_mission_provider.dart';
+import 'package:snampo/features/mission/presentation/store/spot_proximity_store.dart';
 
 import '../../domain/entity/coop_fixtures.dart';
 import '../coop_store_fakes.dart';
@@ -45,11 +47,23 @@ class _FinalDiscoveryStore extends CoopMissionStore {
   }
 }
 
+/// 撮り忘れの監視を止めた回数を数えるストア
+class _FakeProximityStore extends SpotProximityStoreNotifier {
+  int stopCount = 0;
+
+  @override
+  SpotProximityState? build(MissionSessionKind kind) => null;
+
+  @override
+  void stopMonitoring() => stopCount++;
+}
+
 void main() {
   group('CoopMissionEffects', () {
     late StreamController<Room> roomUpdates;
     late Completer<void> synced;
     late _FinalDiscoveryStore store;
+    late _FakeProximityStore proximity;
 
     /// 全スポットのクリアで終わったルーム
     Room finishedRoom({DateTime? finishedAt}) =>
@@ -136,12 +150,34 @@ void main() {
               ),
             ),
             persistedMissionProvider.overrideWith(FourSpotMission.new),
+            spotProximityStoreProvider.overrideWith(
+              () => proximity = _FakeProximityStore(),
+            ),
           ],
           child: MaterialApp.router(routerConfig: router),
         ),
       );
       await tester.pumpAndSettle();
     }
+
+    testWidgets('ゲームが終了したら、結果画面へ移る前でも、撮り忘れの監視を止める', (tester) async {
+      await openMission(tester);
+      ProviderScope.containerOf(
+        tester.element(find.text('mission')),
+      ).read(spotProximityStoreProvider(MissionSessionKind.coop));
+
+      roomUpdates.add(finishedRoom());
+      await tester.pumpAndSettle();
+      // 監視は、build が終わってから止まる
+      await tester.pump(const Duration(milliseconds: 1));
+
+      expect(find.text('result'), findsNothing);
+      expect(proximity.stopCount, 1);
+
+      // 最後のスポットの待ち合わせを終わらせる
+      synced.complete();
+      await tester.pumpAndSettle();
+    });
 
     testWidgets('終了の確定 (finishedAt) が遅れて届いても、最後のスポットを開いてから結果画面へ移る', (
       tester,

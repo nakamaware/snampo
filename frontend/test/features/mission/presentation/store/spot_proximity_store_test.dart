@@ -510,10 +510,58 @@ void main() {
       });
     });
 
-    test('位置情報を使えるのにエラーが起きたら、再開を試みない', () {
+    test('60 秒を計っている間に使えなくなり、再開後も同じ場所にいれば、計り直して通知する', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
+        turnOffLocation(async);
+        location.available = true;
+        async.elapse(const Duration(seconds: 10));
+        // 動いていないので、位置は 1 回しか届かない
+        location.controller.add(_northOfSpot1(50));
+        async.elapse(const Duration(seconds: 59));
+        expect(alerts, isEmpty);
+
+        async.elapse(const Duration(seconds: 1));
+
+        expect(alerts, hasLength(1));
+      });
+    });
+
+    test('60 秒を計っている間に使えなくなり、再開までにスポットへ戻っていれば、通知しない', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
+        turnOffLocation(async);
+        location.available = true;
+        async.elapse(const Duration(seconds: 10));
+        location.controller.add(_northOfSpot1(0));
+        async.elapse(minute);
+
+        expect(alerts, isEmpty);
+      });
+    });
+
+    test('位置情報を使えるときの一時的なエラーなら、監視を再開する', () {
+      monitor((async, store, alerts) {
+        location.controller.addError(Exception('temporary'));
+        async.elapse(const Duration(seconds: 10));
+
+        expect(location.controller.hasListener, isTrue);
+      });
+    });
+
+    test('前回の終了時に残った通知を、監視を始めるときに消す', () {
+      notifications.shown[1] = '前回の通知';
+      monitor((async, store, alerts) {
+        expect(notifications.shown, isEmpty);
+      });
+    });
+
+    test('位置情報の確認を断られたら、再開を試みない', () {
       // Android で「位置情報の精度」の確認を断った場合。再開すると、また確認が出る
       monitor((async, store, alerts) {
-        location.controller.addError(Exception('declined'));
+        location.controller.addError(const LocationUnavailableException());
         async
           ..flushMicrotasks()
           ..elapse(minute);

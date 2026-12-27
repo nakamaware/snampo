@@ -13,6 +13,17 @@ class _FakeGeolocatorPlatform extends GeolocatorPlatform {
       _result();
 }
 
+/// 位置のストリームで [error] が起きる Geolocator
+class _ErrorGeolocatorPlatform extends GeolocatorPlatform {
+  _ErrorGeolocatorPlatform(this.error);
+
+  final Exception error;
+
+  @override
+  Stream<Position> getPositionStream({LocationSettings? locationSettings}) =>
+      Stream.error(error);
+}
+
 Position _position() => Position(
   latitude: 35.68,
   longitude: 139.76,
@@ -63,6 +74,30 @@ void main() {
       expect(
         LocationService().getCurrentPosition(),
         throwsA(isA<LocationUnavailableException>()),
+      );
+    });
+  });
+
+  group('LocationService.getPositionStream', () {
+    test('位置情報がオフになるか確認を断られたら、LocationUnavailableException にする', () {
+      GeolocatorPlatform.instance = _ErrorGeolocatorPlatform(
+        const LocationServiceDisabledException(),
+      );
+
+      expect(
+        LocationService().getPositionStream(),
+        emitsError(isA<LocationUnavailableException>()),
+      );
+    });
+
+    test('ほかのエラーは、そのまま流す', () {
+      GeolocatorPlatform.instance = _ErrorGeolocatorPlatform(
+        const PositionUpdateException('temporary'),
+      );
+
+      expect(
+        LocationService().getPositionStream(),
+        emitsError(isA<PositionUpdateException>()),
       );
     });
   });

@@ -43,9 +43,13 @@ class LocationService implements ILocationService {
       accuracy: LocationAccuracy.high,
       distanceFilter: 5,
     );
-    return Geolocator.getPositionStream(
-      locationSettings: locationSettings,
-    ).map(_toCoordinate);
+    return Geolocator.getPositionStream(locationSettings: locationSettings)
+        .handleError(
+          // Android で「位置情報の精度」の確認を断った場合もここに来る
+          (Object e) => throw LocationUnavailableException(e.toString()),
+          test: (e) => e is LocationServiceDisabledException,
+        )
+        .map(_toCoordinate);
   }
 
   Coordinate _toCoordinate(Position position) =>

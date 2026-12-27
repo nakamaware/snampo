@@ -35,6 +35,36 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  testWidgets('ほかのお知らせが出ていたら、消さずに、そのあとに出す', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder:
+                (context) => TextButton(
+                  onPressed: () {
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(const SnackBar(content: Text('発見!')));
+                    showSpotDepartureSnackBar(context, spotName: 'Spot 1');
+                  },
+                  child: const Text('離れる'),
+                ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('離れる'));
+    await tester.pumpAndSettle();
+    expect(find.text('発見!'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+
+    expect(find.text('発見!'), findsNothing);
+    expect(find.textContaining('Spot 1 から離れています'), findsOneWidget);
+  });
+
   testWidgets('「閉じる」を押すと、すぐに閉じる', (tester) async {
     await show(tester);
 
