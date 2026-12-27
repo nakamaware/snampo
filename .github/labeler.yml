@@ -1,0 +1,15 @@
+# 変更したファイルの場所から、PRに付けるラベルを決める (リリースノートの見出しに使う)
+APP:
+  - changed-files:
+      - any-glob-to-any-file: "frontend/**"
+
+BE:
+  - changed-files:
+      - any-glob-to-any-file: "backend/**"
+
+Infra:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "terraform/**"
+          - "firebase/**"
+          - "functions/**"
