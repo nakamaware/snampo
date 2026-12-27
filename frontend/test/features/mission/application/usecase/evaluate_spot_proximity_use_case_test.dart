@@ -59,17 +59,44 @@ void main() {
       expect(state.status, SpotProximityStatus.departing);
     });
 
-    test('離脱中に引き返すと、接近中に戻る', () {
-      final state = walk([10, 10, 10, 10, 10, 200]);
+    test('離脱中に、最も遠ざかったときから 15m 以上近づくと、接近中に戻る', () {
+      final state = walk([
+        ...List.filled(5, 10),
+        ...List.filled(5, 60),
+        ...List.filled(5, 45),
+      ]);
+
+      expect(state.status, SpotProximityStatus.approaching);
+    });
+
+    test('離脱中に近づいても 15m 未満なら、離脱中のまま', () {
+      final state = walk([
+        ...List.filled(5, 10),
+        ...List.filled(5, 60),
+        ...List.filled(5, 46),
+      ]);
+
       expect(state.status, SpotProximityStatus.departing);
+    });
 
-      final turnedBack = useCase.call(currentDistance: 5, currentState: state);
+    test('少しずつ近づいても、合わせて 15m 以上なら接近中に戻る', () {
+      final state = walk([
+        ...List.filled(5, 10),
+        ...List.filled(5, 100),
+        ...List.filled(5, 92),
+        ...List.filled(5, 84),
+      ]);
 
-      expect(turnedBack.status, SpotProximityStatus.approaching);
+      expect(state.status, SpotProximityStatus.approaching);
     });
 
     test('引き返したあとにまた離れると、離脱中になる', () {
-      final state = walk([10, 10, 10, 10, 10, 200, 0, 0, 300]);
+      final state = walk([
+        ...List.filled(5, 10),
+        ...List.filled(5, 60),
+        ...List.filled(5, 10),
+        ...List.filled(5, 60),
+      ]);
 
       expect(state.status, SpotProximityStatus.departing);
     });

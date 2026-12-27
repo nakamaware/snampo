@@ -28,6 +28,9 @@ abstract class SpotProximityState with _$SpotProximityState {
     /// 接近してから最も近づいた距離 (メートル。まだ接近していなければ null)
     double? minDistanceMeters,
 
+    /// 離脱中に最も遠ざかった距離 (メートル。離脱中でなければ null)
+    double? maxDistanceMeters,
+
     /// 直近の距離 (GPS の誤差をならすための平均に使う)
     @Default([]) List<double> recentDistances,
   }) = _SpotProximityState;

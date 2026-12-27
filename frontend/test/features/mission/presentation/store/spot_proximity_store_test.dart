@@ -201,6 +201,19 @@ void main() {
       });
     });
 
+    test('離れた先で測位が揺れても、60 秒を計り直さない', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 60);
+        async.elapse(const Duration(seconds: 30));
+        arrive(async, 52);
+        arrive(async, 60);
+        async.elapse(const Duration(seconds: 30));
+
+        expect(alerts, hasLength(1));
+      });
+    });
+
     test('引き返したあとにまた離れると、60 秒を計り直して通知する', () {
       monitor((async, store, alerts) {
         arrive(async, 0);
