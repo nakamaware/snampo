@@ -17,9 +17,8 @@ class LocalNotificationService implements INotificationService {
       });
 
   Future<void> _initialize() async {
-    const androidSettings = AndroidInitializationSettings(
-      '@mipmap/ic_launcher',
-    );
+    // 小さいアイコンは不透明な部分だけが描かれるので、背景が透明な通知用の画像を使う
+    const androidSettings = AndroidInitializationSettings('ic_notification');
     const darwinSettings = DarwinInitializationSettings();
     const linuxSettings = LinuxInitializationSettings(
       defaultActionName: 'Open notification',
