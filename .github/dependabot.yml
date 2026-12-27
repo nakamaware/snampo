@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=https://json.schemastore.org/dependabot-2.0.json
 # 依存関係の更新を、場所ごとに1つのPRへまとめる
-# - <名前>: 月に1回の定期的な更新。メジャーバージョンは動かなくなりやすいので含めない
+# - <名前>: 月に1回の定期的な更新。メジャーバージョンは、コードの修正が要ることが多いので
+#   まとめずに1件ずつのPRにする (増えすぎないよう、同時に開くPRは場所ごとに3件まで)
 # - <名前>-security: 脆弱性の修正。見つかりしだい届き、メジャーバージョンも含む
 #
 # terraform は対象にしない。Dependabot のPRにはシークレットが渡らず、
@@ -11,13 +12,12 @@ updates:
     directory: /backend
     schedule:
       interval: monthly
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+    open-pull-requests-limit: 3
     groups:
       backend:
         applies-to: version-updates
         patterns: ["*"]
+        update-types: [minor, patch]
       backend-security:
         applies-to: security-updates
         patterns: ["*"]
@@ -26,13 +26,12 @@ updates:
     directory: /frontend
     schedule:
       interval: monthly
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+    open-pull-requests-limit: 3
     groups:
       frontend:
         applies-to: version-updates
         patterns: ["*"]
+        update-types: [minor, patch]
       frontend-security:
         applies-to: security-updates
         patterns: ["*"]
@@ -41,13 +40,12 @@ updates:
     directory: /firebase
     schedule:
       interval: monthly
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+    open-pull-requests-limit: 3
     groups:
       firebase:
         applies-to: version-updates
         patterns: ["*"]
+        update-types: [minor, patch]
       firebase-security:
         applies-to: security-updates
         patterns: ["*"]
@@ -56,18 +54,17 @@ updates:
     directory: /functions/budget-notifier
     schedule:
       interval: monthly
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+    open-pull-requests-limit: 3
     groups:
       functions:
         applies-to: version-updates
         patterns: ["*"]
+        update-types: [minor, patch]
       functions-security:
         applies-to: security-updates
         patterns: ["*"]
 
-  # アクションは v4 のようにメジャーバージョンで指定しているので、メジャーバージョンも更新する
+  # アクションは v4 のようにメジャーバージョンで指定しているので、メジャーバージョンもまとめる
   - package-ecosystem: github-actions
     directories:
       - "/" # .github/workflows/ のこと
