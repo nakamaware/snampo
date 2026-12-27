@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=https://json.schemastore.org/dependabot-2.0.json
+# 依存関係の更新を、場所ごとに1つのPRへまとめる
+# - <名前>: 月に1回の定期的な更新。メジャーバージョンは動かなくなりやすいので含めない
+# - <名前>-security: 脆弱性の修正。見つかりしだい届き、メジャーバージョンも含む
+#
+# terraform は対象にしない。Dependabot のPRにはシークレットが渡らず、
+# plan を確認できないまま、マージで apply されてしまうため
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      backend:
+        applies-to: version-updates
+        patterns: ["*"]
+      backend-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: pub
+    directory: /frontend
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      frontend:
+        applies-to: version-updates
+        patterns: ["*"]
+      frontend-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /firebase
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      firebase:
+        applies-to: version-updates
+        patterns: ["*"]
+      firebase-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /functions/budget-notifier
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      functions:
+        applies-to: version-updates
+        patterns: ["*"]
+      functions-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # アクションは v4 のようにメジャーバージョンで指定しているので、メジャーバージョンも更新する
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        applies-to: version-updates
+        patterns: ["*"]
+      github-actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
