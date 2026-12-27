@@ -20,6 +20,11 @@ abstract class ILocationService {
   /// 端末の位置情報がオフ、または権限がなければ [LocationUnavailableException] を投げる。
   Future<Coordinate> getCurrentPosition();
 
+  /// 位置情報を使えるか (端末の位置情報がオンで、権限がある)
+  ///
+  /// 確かめるだけで、オンにする確認や権限の確認は表示しない。
+  Future<bool> isAvailable();
+
   /// 位置情報の変更を監視するストリーム
   Stream<Coordinate> getPositionStream();
 }

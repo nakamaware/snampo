@@ -28,6 +28,14 @@ class LocationService implements ILocationService {
     return _toCoordinate(position);
   }
 
+  @override
+  Future<bool> isAvailable() async {
+    if (!await Geolocator.isLocationServiceEnabled()) return false;
+    final permission = await Geolocator.checkPermission();
+    return permission == LocationPermission.whileInUse ||
+        permission == LocationPermission.always;
+  }
+
   /// 位置情報の変更を監視するストリームを取得する
   @override
   Stream<Coordinate> getPositionStream() {

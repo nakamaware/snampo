@@ -11,6 +11,9 @@ class _NoLocation implements ILocationService {
       throw const LocationUnavailableException('disabled');
 
   @override
+  Future<bool> isAvailable() async => false;
+
+  @override
   Stream<Coordinate> getPositionStream() => const Stream.empty();
 }
 

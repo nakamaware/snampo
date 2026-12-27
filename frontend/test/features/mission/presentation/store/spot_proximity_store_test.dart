@@ -18,6 +18,12 @@ import 'package:snampo/features/mission/presentation/store/spot_proximity_store.
 class _FakeLocationService implements ILocationService {
   final controller = StreamController<Coordinate>.broadcast();
 
+  /// 端末の位置情報を使えるか
+  bool available = true;
+
+  @override
+  Future<bool> isAvailable() async => available;
+
   @override
   Future<Coordinate> getCurrentPosition() async => _northOfSpot1(0);
 
@@ -425,15 +431,63 @@ void main() {
       });
     });
 
-    test('位置情報でエラーが起きたら、監視を止める', () {
+    /// 端末の位置情報をオフにする
+    void turnOffLocation(FakeAsync async) {
+      location.available = false;
+      location.controller.addError(Exception('GPS error'));
+      async.flushMicrotasks();
+    }
+
+    test('位置情報が使えない間は、監視を止める', () {
       monitor((async, store, alerts) {
         arrive(async, 0);
-        location.controller.addError(Exception('GPS error'));
-        async.flushMicrotasks();
+        turnOffLocation(async);
+        async.elapse(minute);
+
+        expect(location.controller.hasListener, isFalse);
+        expect(alerts, isEmpty);
+      });
+    });
+
+    test('位置情報がまた使えるようになったら、監視を再開して通知する', () {
+      monitor((async, store, alerts) {
+        turnOffLocation(async);
+        async.elapse(minute);
+        location.available = true;
+        async.elapse(const Duration(seconds: 10));
+        arrive(async, 0);
         arrive(async, 50);
         async.elapse(minute);
 
+        expect(alerts, hasLength(1));
+      });
+    });
+
+    test('60 秒を計っている間に使えなくなっても、再開後に離れていれば計り直して通知する', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
+        turnOffLocation(async);
+        async.elapse(minute);
         expect(alerts, isEmpty);
+
+        location.available = true;
+        async.elapse(const Duration(seconds: 10));
+        arrive(async, 60);
+        async.elapse(minute);
+
+        expect(alerts, hasLength(1));
+      });
+    });
+
+    test('位置情報を待っている間に監視を止めたら、再開しない', () {
+      monitor((async, store, alerts) {
+        turnOffLocation(async);
+        store.stopMonitoring();
+        location.available = true;
+        async.elapse(minute);
+
+        expect(location.controller.hasListener, isFalse);
       });
     });
 

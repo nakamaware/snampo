@@ -34,8 +34,13 @@ class SpotDepartureAlertEvent {
 /// 他の人のクリアも進捗に入るので、クリア済みとして扱う。
 @Riverpod(keepAlive: true)
 class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
+  static const _recoveryInterval = Duration(seconds: 10);
+
   StreamSubscription<Coordinate>? _positionSubscription;
   Timer? _departureTimer;
+
+  /// 位置情報が使えるようになったかを確かめるタイマー (使えない間だけ動く)
+  Timer? _recoveryTimer;
   MissionEntity? _mission;
 
   /// 通知したスポット (同じスポットは 1 回しか通知しない)
@@ -71,10 +76,7 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
     // 離れてから許可を求めても間に合わないので、始めるときに求める
     _runNotificationOperation(ref.read(notificationServiceProvider).initialize);
     _syncTarget(ref.read(missionProgressStoreProvider(kind)).value);
-    _positionSubscription = ref
-        .read(locationServiceProvider)
-        .getPositionStream()
-        .listen(_onPositionUpdate, onError: (Object _) => _stopTracking());
+    _startTracking();
   }
 
   /// 監視を止めて、表示中の通知を消す
@@ -180,7 +182,45 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
     unawaited(operation().catchError((Object _) {}));
   }
 
+  void _startTracking() {
+    _positionSubscription = ref
+        .read(locationServiceProvider)
+        .getPositionStream()
+        .listen(_onPositionUpdate, onError: (Object _) => _onPositionError());
+  }
+
+  /// 位置情報が使えなくなったら監視を止めて、使えるようになるのを待つ
+  void _onPositionError() {
+    _stopTracking();
+    final current = state;
+    if (current?.status == SpotProximityStatus.departing) {
+      // 再開したあとも離れていれば、通知までの時間を計り直す
+      state = current!.copyWith(
+        status: SpotProximityStatus.approaching,
+        maxDistanceMeters: null,
+      );
+    }
+    _waitForRecovery();
+  }
+
+  void _waitForRecovery() {
+    late final Timer timer;
+    timer = Timer(_recoveryInterval, () async {
+      final isAvailable = await ref
+          .read(locationServiceProvider)
+          .isAvailable()
+          .catchError((Object _) => false);
+      // 確かめている間に、監視を止めたか始め直した
+      if (!identical(_recoveryTimer, timer)) return;
+      _recoveryTimer = null;
+      isAvailable ? _startTracking() : _waitForRecovery();
+    });
+    _recoveryTimer = timer;
+  }
+
   void _stopTracking() {
+    _recoveryTimer?.cancel();
+    _recoveryTimer = null;
     _positionSubscription?.cancel();
     _positionSubscription = null;
     _cancelTimer();
