@@ -4,19 +4,9 @@
 changelog:
   categories:
     - title: Features
-      labels: [feat]
+      labels: [feat, perf]
     - title: Bug Fixes
-      labels: [fix]
-    - title: Performance
-      labels: [perf]
-    - title: Reverts
-      labels: [revert]
-    - title: Refactoring
-      labels: [refactor]
-    - title: Documentation
-      labels: [docs]
-    - title: Maintenance
-      labels: [chore, style, test, ci, build]
+      labels: [fix, revert]
     - title: Other Changes
       labels: ["*"]
       exclude:

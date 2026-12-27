@@ -14,16 +14,16 @@ jobs:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      # type の一覧は .cursor/skills/branch-name/SKILL.md と揃える
+      # リリースノートで見出しを分ける type だけを対象にする (.github/release.yml)
       # タイトルを変えたときに古いラベルが残らないよう、当てはまらないものは外す
-      - name: タイトルの type (feat, fix など) と同じ名前のラベルを付ける
+      - name: タイトルの type と同じ名前のラベルを付ける
         env:
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           TITLE: ${{ github.event.pull_request.title }}
         run: |
           args=()
-          for type in feat fix chore docs style refactor test perf ci build revert; do
+          for type in feat perf fix revert; do
             if [[ "$TITLE" =~ ^"$type"(\([^\)]*\))?!?: ]]; then
               args+=(--add-label "$type")
             else
