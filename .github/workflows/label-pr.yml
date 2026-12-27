@@ -14,23 +14,20 @@ jobs:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      # タイトルを変えたときに古いラベルが残らないよう、当てはまらない方は外す
-      - name: タイトルの prefix (feat / fix) と同じ名前のラベルを付ける
+      # type の一覧は .cursor/skills/branch-name/SKILL.md と揃える
+      # タイトルを変えたときに古いラベルが残らないよう、当てはまらないものは外す
+      - name: タイトルの type (feat, fix など) と同じ名前のラベルを付ける
         env:
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           TITLE: ${{ github.event.pull_request.title }}
         run: |
-          prefix=""
-          if [[ "$TITLE" =~ ^(feat|fix)(\([^\)]*\))?!?: ]]; then
-            prefix="${BASH_REMATCH[1]}"
-          fi
           args=()
-          for label in feat fix; do
-            if [[ "$label" == "$prefix" ]]; then
-              args+=(--add-label "$label")
+          for type in feat fix chore docs style refactor test perf ci build revert; do
+            if [[ "$TITLE" =~ ^"$type"(\([^\)]*\))?!?: ]]; then
+              args+=(--add-label "$type")
             else
-              args+=(--remove-label "$label")
+              args+=(--remove-label "$type")
             fi
           done
           gh pr edit "$PR_URL" "${args[@]}"
