@@ -1,4 +1,4 @@
-/// プッシュ通知・ローカル通知サービスの抽象インターフェース
+/// ローカル通知サービスの抽象インターフェース
 abstract class INotificationService {
   /// 通知プラグインの初期化
   Future<void> initialize();

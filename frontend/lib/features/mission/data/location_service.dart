@@ -25,24 +25,21 @@ class LocationService implements ILocationService {
     } on PermissionDeniedException catch (e) {
       throw LocationUnavailableException(e.toString());
     }
-    return Coordinate(
-      latitude: position.latitude,
-      longitude: position.longitude,
-    );
+    return _toCoordinate(position);
   }
 
   /// 位置情報の変更を監視するストリームを取得する
   @override
-  Stream<Coordinate> getPositionStream({int distanceFilterMeters = 5}) {
-    final locationSettings = LocationSettings(
+  Stream<Coordinate> getPositionStream() {
+    const locationSettings = LocationSettings(
       accuracy: LocationAccuracy.high,
-      distanceFilter: distanceFilterMeters,
+      distanceFilter: 5,
     );
-    return Geolocator.getPositionStream(locationSettings: locationSettings).map(
-      (position) => Coordinate(
-        latitude: position.latitude,
-        longitude: position.longitude,
-      ),
-    );
+    return Geolocator.getPositionStream(
+      locationSettings: locationSettings,
+    ).map(_toCoordinate);
   }
+
+  Coordinate _toCoordinate(Position position) =>
+      Coordinate(latitude: position.latitude, longitude: position.longitude);
 }

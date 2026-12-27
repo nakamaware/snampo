@@ -3,17 +3,20 @@ import 'package:snampo/features/mission/application/interface/notification_servi
 
 /// [FlutterLocalNotificationsPlugin] を使用したローカル通知の実装
 class LocalNotificationService implements INotificationService {
-  /// [LocalNotificationService] を作成する
-  LocalNotificationService({FlutterLocalNotificationsPlugin? plugin})
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  final _plugin = FlutterLocalNotificationsPlugin();
 
-  final FlutterLocalNotificationsPlugin _plugin;
-  bool _initialized = false;
+  /// 初期化の結果 (許可の確認中に呼ばれても、初期化を重ねない)
+  Future<void>? _initialization;
 
   @override
-  Future<void> initialize() async {
-    if (_initialized) return;
+  Future<void> initialize() =>
+      _initialization ??= _initialize().onError<Object>((error, stackTrace) {
+        // 次に呼ばれたときにやり直せるようにする
+        _initialization = null;
+        Error.throwWithStackTrace(error, stackTrace);
+      });
 
+  Future<void> _initialize() async {
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',
     );
@@ -40,7 +43,6 @@ class LocalNotificationService implements INotificationService {
           AndroidFlutterLocalNotificationsPlugin
         >()
         ?.requestNotificationsPermission();
-    _initialized = true;
   }
 
   @override

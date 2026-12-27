@@ -2,30 +2,6 @@ import 'dart:math' as math;
 
 import 'package:snampo/features/mission/domain/entity/spot_proximity_state.dart';
 
-/// 評価の結果、通知までのタイマーにすること
-enum ProximityAction {
-  /// 何もしない
-  none,
-
-  /// タイマーを始める
-  startTimer,
-
-  /// タイマーを取り消す
-  cancelTimer,
-}
-
-/// スポットへの接近・離脱を評価した結果
-class ProximityEvaluationResult {
-  /// [ProximityEvaluationResult] を作成する
-  const ProximityEvaluationResult({required this.state, required this.action});
-
-  /// 評価したあとの状態
-  final SpotProximityState state;
-
-  /// タイマーにすること
-  final ProximityAction action;
-}
-
 /// スポットへの接近と離脱を、スポットとの距離から評価するユースケース
 ///
 /// [approachMeters] 以内に入ると接近とし、最も近づいたときより [departureMeters] 以上
@@ -56,11 +32,12 @@ class EvaluateSpotProximityUseCase {
   final int maxRecentSamples;
 
   /// [currentState] のスポットまでの距離が [currentDistance] になったときの、接近・離脱を評価する
-  ProximityEvaluationResult call({
+  ///
+  /// 評価したあとの状態を返す。
+  SpotProximityState call({
     required double currentDistance,
     required SpotProximityState currentState,
   }) {
-    final previous = currentState.smoothedDistanceMeters;
     final recent = [...currentState.recentDistances, currentDistance];
     final measured = currentState.copyWith(
       recentDistances:
@@ -70,37 +47,26 @@ class EvaluateSpotProximityUseCase {
 
     switch (currentState.status) {
       case SpotProximityStatus.initial:
-        if (distance > approachMeters) return _keep(measured);
-        return _keep(
-          measured.copyWith(
-            status: SpotProximityStatus.approaching,
-            minDistanceMeters: distance,
-          ),
+        if (distance > approachMeters) return measured;
+        return measured.copyWith(
+          status: SpotProximityStatus.approaching,
+          minDistanceMeters: distance,
         );
       case SpotProximityStatus.approaching:
-        final min = math.min(
-          currentState.minDistanceMeters ?? distance,
-          distance,
-        );
-        final next = measured.copyWith(minDistanceMeters: min);
-        final isMovingAway = previous != null && distance > previous;
-        if (!isMovingAway || distance - min < departureMeters) {
-          return _keep(next);
-        }
-        return ProximityEvaluationResult(
-          state: next.copyWith(status: SpotProximityStatus.departing),
-          action: ProximityAction.startTimer,
+        final min = math.min(currentState.minDistanceMeters!, distance);
+        final isMovingAway = distance > currentState.smoothedDistanceMeters!;
+        return measured.copyWith(
+          minDistanceMeters: min,
+          status:
+              isMovingAway && distance - min >= departureMeters
+                  ? SpotProximityStatus.departing
+                  : SpotProximityStatus.approaching,
         );
       case SpotProximityStatus.departing:
-        final isTurningBack = previous != null && distance < previous;
-        if (!isTurningBack) return _keep(measured);
-        return ProximityEvaluationResult(
-          state: measured.copyWith(status: SpotProximityStatus.approaching),
-          action: ProximityAction.cancelTimer,
-        );
+        final isTurningBack = distance < currentState.smoothedDistanceMeters!;
+        return isTurningBack
+            ? measured.copyWith(status: SpotProximityStatus.approaching)
+            : measured;
     }
   }
-
-  ProximityEvaluationResult _keep(SpotProximityState state) =>
-      ProximityEvaluationResult(state: state, action: ProximityAction.none);
 }

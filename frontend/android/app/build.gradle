@@ -67,7 +67,6 @@ android {
         manifestPlaceholders += [
             googleMapApiKey: "$dartDefines.GOOGLE_MAP_API_KEY",
         ]
-        multiDexEnabled true
     }
 
     signingConfigs {

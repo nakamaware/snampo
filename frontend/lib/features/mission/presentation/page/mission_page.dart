@@ -131,24 +131,11 @@ class MissionPage extends HookConsumerWidget {
     final extension = this.extension;
     final missionAsyncValue = ref.watch(missionStoreProvider(_params));
 
-    // ミッションが決まったら、撮らずにスポットから離れていないかの監視を始める
+    // ミッションが決まったら監視を始めて、撮らずにスポットから離れたら知らせる。
+    // 画面を閉じたら監視を止める
+    final mission = missionAsyncValue.value;
     useEffect(() {
-      final mission = missionAsyncValue.value;
-      if (mission != null) {
-        final proximityNotifier = ref.read(
-          spotProximityStoreProvider(kind).notifier,
-        );
-        // build() 完了後に provider の変更を行うよう遅延実行
-        Future(() {
-          if (!context.mounted) return;
-          proximityNotifier.startMonitoring(mission);
-        });
-      }
-      return null;
-    }, [missionAsyncValue.value]);
-
-    // 撮らずにスポットから離れたら知らせる。画面を閉じたら監視を止める
-    useEffect(() {
+      if (mission == null) return null;
       final proximityNotifier = ref.read(
         spotProximityStoreProvider(kind).notifier,
       );
@@ -156,13 +143,15 @@ class MissionPage extends HookConsumerWidget {
         if (!context.mounted) return;
         showSpotDepartureSnackBar(context, spotName: event.spotName);
       });
-
+      // provider の変更は、build や dispose が終わってから行う
+      Future(() {
+        if (context.mounted) proximityNotifier.startMonitoring(mission);
+      });
       return () {
         sub.cancel();
-        // dispose 完了後にクリーンアップを実行
         Future(proximityNotifier.stopMonitoring);
       };
-    }, const []);
+    }, [mission]);
 
     return missionAsyncValue.when(
       data: (missionInfo) {

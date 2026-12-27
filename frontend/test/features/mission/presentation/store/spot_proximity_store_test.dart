@@ -22,8 +22,7 @@ class _FakeLocationService implements ILocationService {
   Future<Coordinate> getCurrentPosition() async => _northOfSpot1(0);
 
   @override
-  Stream<Coordinate> getPositionStream({int distanceFilterMeters = 5}) =>
-      controller.stream;
+  Stream<Coordinate> getPositionStream() => controller.stream;
 }
 
 class _FakeNotificationService implements INotificationService {
@@ -187,6 +186,34 @@ void main() {
         expect(alerts.single.spotIndex, 0);
         expect(alerts.single.spotName, 'Spot 1 (経由地A)');
         expect(notifications.shown[0], contains('Spot 1'));
+      });
+    });
+
+    test('離脱中にさらに離れても、60 秒を計り直さない', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
+        async.elapse(const Duration(seconds: 30));
+        arrive(async, 90);
+        async.elapse(const Duration(seconds: 30));
+
+        expect(alerts, hasLength(1));
+      });
+    });
+
+    test('引き返したあとにまた離れると、60 秒を計り直して通知する', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
+        async.elapse(const Duration(seconds: 30));
+        arrive(async, 0);
+        arrive(async, 50);
+        async.elapse(const Duration(seconds: 59));
+        expect(alerts, isEmpty);
+
+        async.elapse(const Duration(seconds: 1));
+
+        expect(alerts, hasLength(1));
       });
     });
 

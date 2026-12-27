@@ -11,8 +11,7 @@ class _NoLocation implements ILocationService {
       throw const LocationUnavailableException('disabled');
 
   @override
-  Stream<Coordinate> getPositionStream({int distanceFilterMeters = 5}) =>
-      const Stream.empty();
+  Stream<Coordinate> getPositionStream() => const Stream.empty();
 }
 
 class _UnusedRepository implements IMissionRepository {

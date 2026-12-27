@@ -4,7 +4,6 @@ import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:snampo/core/domain/coordinate.dart';
 import 'package:snampo/core/domain/mission_session_kind.dart';
-import 'package:snampo/features/mission/application/usecase/evaluate_spot_proximity_use_case.dart';
 import 'package:snampo/features/mission/di/mission_provider.dart';
 import 'package:snampo/features/mission/domain/entity/mission_entity.dart';
 import 'package:snampo/features/mission/domain/entity/mission_progress_entity.dart';
@@ -113,9 +112,7 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
   }
 
   bool _isCleared(MissionProgressEntity? progress, int index) =>
-      progress != null &&
-      index < progress.checkpoints.length &&
-      progress.checkpoints[index] != null;
+      progress?.checkpoints.elementAtOrNull(index)?.hasResult ?? false;
 
   void _onPositionUpdate(Coordinate position) {
     final mission = _mission;
@@ -124,7 +121,7 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
 
     final spot = mission.spots[current.spotIndex].coordinate;
     final useCase = ref.read(evaluateSpotProximityUseCaseProvider);
-    final result = useCase.call(
+    final next = useCase.call(
       currentDistance: Geolocator.distanceBetween(
         position.latitude,
         position.longitude,
@@ -133,19 +130,15 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
       ),
       currentState: current,
     );
-    state = result.state;
+    state = next;
 
-    switch (result.action) {
-      case ProximityAction.startTimer:
-        _cancelTimer();
-        _departureTimer = Timer(
-          useCase.departureDuration,
-          () => _notify(mission, current.spotIndex),
-        );
-      case ProximityAction.cancelTimer:
-        _cancelTimer();
-      case ProximityAction.none:
-        break;
+    if (next.status == current.status) return;
+    _cancelTimer();
+    if (next.status == SpotProximityStatus.departing) {
+      _departureTimer = Timer(
+        useCase.departureDuration,
+        () => _notify(mission, current.spotIndex),
+      );
     }
   }
 
