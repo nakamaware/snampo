@@ -184,8 +184,8 @@ void main() {
         async.elapse(const Duration(seconds: 1));
 
         expect(alerts.single.spotIndex, 0);
-        expect(alerts.single.spotName, 'Spot 1 (経由地A)');
-        expect(notifications.shown[0], contains('Spot 1'));
+        expect(alerts.single.spotName, 'Spot 1');
+        expect(notifications.shown[0], startsWith('Spot 1 から'));
       });
     });
 
@@ -226,7 +226,7 @@ void main() {
         async.elapse(minute);
 
         expect(alerts.single.spotIndex, 1);
-        expect(alerts.single.spotName, '目的地 (東京駅)');
+        expect(alerts.single.spotName, 'Spot 2');
       });
     });
 

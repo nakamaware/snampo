@@ -23,7 +23,7 @@ class SpotDepartureAlertEvent {
   /// 対象のスポットの番号 (0 始まり)
   final int spotIndex;
 
-  /// 対象のスポットの表示名 (例: Spot 1、目的地)
+  /// 対象のスポットの表示名 (例: Spot 1)
   final String spotName;
 }
 
@@ -137,17 +137,15 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
     if (next.status == SpotProximityStatus.departing) {
       _departureTimer = Timer(
         useCase.departureDuration,
-        () => _notify(mission, current.spotIndex),
+        () => _notify(current.spotIndex),
       );
     }
   }
 
   /// [index] 番目のスポットから離れたことを知らせて、次のスポットの監視へ進む
-  void _notify(MissionEntity mission, int index) {
-    final name = mission.spots[index].name;
-    final label =
-        index == mission.spots.length - 1 ? '目的地' : 'Spot ${index + 1}';
-    final spotName = name == null || name.isEmpty ? label : '$label ($name)';
+  void _notify(int index) {
+    // 場所の名前は答えになるので、発見するまで見せない (スポットの一覧と同じ)
+    final spotName = 'Spot ${index + 1}';
 
     _notifiedIndexes.add(index);
     _shownIndexes.add(index);
