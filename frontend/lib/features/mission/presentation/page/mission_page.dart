@@ -130,7 +130,7 @@ class MissionPage extends HookConsumerWidget {
     final extension = this.extension;
     final missionAsyncValue = ref.watch(missionStoreProvider(_params));
 
-    // ミッション確定時にスポット接近・離脱監視を開始
+    // ミッションが決まったら、撮らずにスポットから離れていないかの監視を始める
     useEffect(() {
       final mission = missionAsyncValue.value;
       if (mission != null) {
@@ -146,7 +146,7 @@ class MissionPage extends HookConsumerWidget {
       return null;
     }, [missionAsyncValue.value]);
 
-    // 撮り忘れ通知イベント（60秒継続離脱）を購読して SnackBar を表示
+    // 撮らずにスポットから離れたら知らせる。画面を閉じたら監視を止める
     useEffect(() {
       final proximityNotifier = ref.read(
         spotProximityStoreProvider(kind).notifier,
@@ -191,9 +191,7 @@ class MissionPage extends HookConsumerWidget {
       return () {
         sub.cancel();
         // dispose 完了後にクリーンアップを実行
-        Future(() {
-          proximityNotifier.stopMonitoring();
-        });
+        Future(proximityNotifier.stopMonitoring);
       };
     }, const []);
 

@@ -585,12 +585,12 @@ final class EvaluateSpotProximityUseCaseProvider
 String _$evaluateSpotProximityUseCaseHash() =>
     r'02baa4ff9757ce72041660e954c14aea1857a384';
 
-/// 通知サービスのプロバイダー
+/// 通知サービスのプロバイダー (通知の初期化を 1 回で済ませるため、使い回す)
 
 @ProviderFor(notificationService)
 final notificationServiceProvider = NotificationServiceProvider._();
 
-/// 通知サービスのプロバイダー
+/// 通知サービスのプロバイダー (通知の初期化を 1 回で済ませるため、使い回す)
 
 final class NotificationServiceProvider
     extends
@@ -600,14 +600,14 @@ final class NotificationServiceProvider
           INotificationService
         >
     with $Provider<INotificationService> {
-  /// 通知サービスのプロバイダー
+  /// 通知サービスのプロバイダー (通知の初期化を 1 回で済ませるため、使い回す)
   NotificationServiceProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
         name: r'notificationServiceProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -636,4 +636,4 @@ final class NotificationServiceProvider
 }
 
 String _$notificationServiceHash() =>
-    r'e7ff11502a248b43337d88c346a27bfefe70ac99';
+    r'4f487538975ed5fa21e71bc368558a19d1e5982d';

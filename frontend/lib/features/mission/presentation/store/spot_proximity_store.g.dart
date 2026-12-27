@@ -8,15 +8,27 @@ part of 'spot_proximity_store.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// スポット離脱監視と通知制御を行うストア
+/// 撮らずにスポットから離れたことを見つけて、この端末に通知するストア
+///
+/// スポットは番号の順に回る想定で、未クリア・未通知のうち番号が一番小さいスポットだけを監視する。
+/// 見るのはこの端末の位置だけで、協力プレイでも位置は共有しない。そのため、通知は離れた本人にだけ届く。
+/// 他の人のクリアも進捗に入るので、クリア済みとして扱う。
 
 @ProviderFor(SpotProximityStoreNotifier)
 final spotProximityStoreProvider = SpotProximityStoreNotifierFamily._();
 
-/// スポット離脱監視と通知制御を行うストア
+/// 撮らずにスポットから離れたことを見つけて、この端末に通知するストア
+///
+/// スポットは番号の順に回る想定で、未クリア・未通知のうち番号が一番小さいスポットだけを監視する。
+/// 見るのはこの端末の位置だけで、協力プレイでも位置は共有しない。そのため、通知は離れた本人にだけ届く。
+/// 他の人のクリアも進捗に入るので、クリア済みとして扱う。
 final class SpotProximityStoreNotifierProvider
     extends $NotifierProvider<SpotProximityStoreNotifier, SpotProximityState?> {
-  /// スポット離脱監視と通知制御を行うストア
+  /// 撮らずにスポットから離れたことを見つけて、この端末に通知するストア
+  ///
+  /// スポットは番号の順に回る想定で、未クリア・未通知のうち番号が一番小さいスポットだけを監視する。
+  /// 見るのはこの端末の位置だけで、協力プレイでも位置は共有しない。そのため、通知は離れた本人にだけ届く。
+  /// 他の人のクリアも進捗に入るので、クリア済みとして扱う。
   SpotProximityStoreNotifierProvider._({
     required SpotProximityStoreNotifierFamily super.from,
     required MissionSessionKind super.argument,
@@ -63,9 +75,13 @@ final class SpotProximityStoreNotifierProvider
 }
 
 String _$spotProximityStoreNotifierHash() =>
-    r'66cb59bd10baf0643cfc26bddc84972aebc6fff8';
+    r'fddbf0b16d75c74f55f98a56c0cd4bafdbd28d22';
 
-/// スポット離脱監視と通知制御を行うストア
+/// 撮らずにスポットから離れたことを見つけて、この端末に通知するストア
+///
+/// スポットは番号の順に回る想定で、未クリア・未通知のうち番号が一番小さいスポットだけを監視する。
+/// 見るのはこの端末の位置だけで、協力プレイでも位置は共有しない。そのため、通知は離れた本人にだけ届く。
+/// 他の人のクリアも進捗に入るので、クリア済みとして扱う。
 
 final class SpotProximityStoreNotifierFamily extends $Family
     with
@@ -85,7 +101,11 @@ final class SpotProximityStoreNotifierFamily extends $Family
         isAutoDispose: false,
       );
 
-  /// スポット離脱監視と通知制御を行うストア
+  /// 撮らずにスポットから離れたことを見つけて、この端末に通知するストア
+  ///
+  /// スポットは番号の順に回る想定で、未クリア・未通知のうち番号が一番小さいスポットだけを監視する。
+  /// 見るのはこの端末の位置だけで、協力プレイでも位置は共有しない。そのため、通知は離れた本人にだけ届く。
+  /// 他の人のクリアも進捗に入るので、クリア済みとして扱う。
 
   SpotProximityStoreNotifierProvider call(MissionSessionKind kind) =>
       SpotProximityStoreNotifierProvider._(argument: kind, from: this);
@@ -94,7 +114,11 @@ final class SpotProximityStoreNotifierFamily extends $Family
   String toString() => r'spotProximityStoreProvider';
 }
 
-/// スポット離脱監視と通知制御を行うストア
+/// 撮らずにスポットから離れたことを見つけて、この端末に通知するストア
+///
+/// スポットは番号の順に回る想定で、未クリア・未通知のうち番号が一番小さいスポットだけを監視する。
+/// 見るのはこの端末の位置だけで、協力プレイでも位置は共有しない。そのため、通知は離れた本人にだけ届く。
+/// 他の人のクリアも進捗に入るので、クリア済みとして扱う。
 
 abstract class _$SpotProximityStoreNotifier
     extends $Notifier<SpotProximityState?> {

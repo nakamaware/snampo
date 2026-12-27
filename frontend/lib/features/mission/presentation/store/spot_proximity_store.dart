@@ -1,8 +1,8 @@
 import 'dart:async';
+
 import 'package:geolocator/geolocator.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:snampo/core/domain/coordinate.dart';
-import 'package:snampo/core/domain/image_coordinate.dart';
 import 'package:snampo/core/domain/mission_session_kind.dart';
 import 'package:snampo/features/mission/application/usecase/evaluate_spot_proximity_use_case.dart';
 import 'package:snampo/features/mission/di/mission_provider.dart';
@@ -13,7 +13,7 @@ import 'package:snampo/features/mission/presentation/store/mission_progress_stor
 
 part 'spot_proximity_store.g.dart';
 
-/// スポット離脱通知イベント
+/// 撮らずにスポットから離れたことのお知らせ
 class SpotDepartureAlertEvent {
   /// [SpotDepartureAlertEvent] を作成する
   const SpotDepartureAlertEvent({
@@ -21,280 +21,181 @@ class SpotDepartureAlertEvent {
     required this.spotName,
   });
 
-  /// 対象スポットのインデックス
+  /// 対象のスポットの番号 (0 始まり)
   final int spotIndex;
 
-  /// 対象スポットの表示名 (例: Spot 1, 目的地)
+  /// 対象のスポットの表示名 (例: Spot 1、目的地)
   final String spotName;
 }
 
-/// スポット離脱監視と通知制御を行うストア
+/// 撮らずにスポットから離れたことを見つけて、この端末に通知するストア
+///
+/// スポットは番号の順に回る想定で、未クリア・未通知のうち番号が一番小さいスポットだけを監視する。
+/// 見るのはこの端末の位置だけで、協力プレイでも位置は共有しない。そのため、通知は離れた本人にだけ届く。
+/// 他の人のクリアも進捗に入るので、クリア済みとして扱う。
 @Riverpod(keepAlive: true)
 class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
   StreamSubscription<Coordinate>? _positionSubscription;
   Timer? _departureTimer;
-  MissionEntity? _currentMission;
+  MissionEntity? _mission;
 
-  /// アプリ内通知をUIに通知するためのStreamController
+  /// 通知したスポット (同じスポットは 1 回しか通知しない)
+  final _notifiedIndexes = <int>{};
+
+  /// 通知を表示したままのスポット (クリアするか、監視を止めたら消す)
+  final _shownIndexes = <int>{};
+
   final _alertEventController =
       StreamController<SpotDepartureAlertEvent>.broadcast();
 
-  /// 撮り忘れアラートイベントのストリーム
+  /// お知らせのストリーム (アプリの中の表示用)
   Stream<SpotDepartureAlertEvent> get alertEvents =>
       _alertEventController.stream;
 
   @override
   SpotProximityState? build(MissionSessionKind kind) {
-    ref.onDispose(() {
-      _stopTracking();
-      _alertEventController.close();
-    });
-
-    // 写真撮影等によるミッション進捗更新を監視し、タイマーキャンセルや状態更新を行う
-    ref.listen(missionProgressStoreProvider(kind), (prev, next) {
-      _onProgressUpdated(next.value);
-    });
-
+    ref
+      ..onDispose(() {
+        _stopTracking();
+        _alertEventController.close();
+      })
+      ..listen(missionProgressStoreProvider(kind), (_, next) {
+        _syncTarget(next.value);
+      });
     return null;
   }
 
-  /// 監視を開始する
+  /// [mission] のスポットの監視を始める
   void startMonitoring(MissionEntity mission) {
-    _currentMission = mission;
-    _stopTracking();
-    state = null;
-
-    final locationService = ref.read(locationServiceProvider);
-    _positionSubscription = locationService.getPositionStream().listen(
-      _onPositionUpdate,
-      onError: (Object error, StackTrace stackTrace) {
-        _stopTracking();
-      },
-    );
+    stopMonitoring();
+    _mission = mission;
+    // 離れてから許可を求めても間に合わないので、始めるときに求める
+    _runNotificationOperation(ref.read(notificationServiceProvider).initialize);
+    _syncTarget(ref.read(missionProgressStoreProvider(kind)).value);
+    _positionSubscription = ref
+        .read(locationServiceProvider)
+        .getPositionStream()
+        .listen(_onPositionUpdate, onError: (Object _) => _stopTracking());
   }
 
-  /// 監視を停止する
+  /// 監視を止めて、表示中の通知を消す
   void stopMonitoring() {
-    final currentSpotIndex = state?.spotIndex;
-    if (currentSpotIndex != null) {
-      _runNotificationOperation(
-        ref.read(notificationServiceProvider).cancel(currentSpotIndex),
-      );
-    }
     _stopTracking();
-    _currentMission = null;
+    _shownIndexes.toList().forEach(_cancelNotification);
+    _notifiedIndexes.clear();
+    _mission = null;
     state = null;
   }
 
-  /// ミッション進捗更新ハンドラ（写真撮影完了等）
-  void _onProgressUpdated(MissionProgressEntity? progress) {
-    final mission = _currentMission;
+  /// [progress] に合わせて、監視するスポットを選び直す
+  ///
+  /// 発見の共有に失敗すると未クリアに戻るので、全スポットをクリアしたあとも選び直せるようにする。
+  void _syncTarget(MissionProgressEntity? progress) {
+    final mission = _mission;
     if (mission == null) return;
-
-    final spots = [...mission.waypoints, mission.destination];
-    final targetIndex = _resolveCurrentTargetIndex(progress, spots.length);
-    final currentSpotIndex = state?.spotIndex;
-
-    // 現在監視していたスポットの写真が撮影完了しているか判定
-    final isCurrentSpotCompleted =
-        currentSpotIndex != null &&
-        progress != null &&
-        currentSpotIndex < progress.checkpoints.length &&
-        progress.checkpoints[currentSpotIndex] != null;
-
-    if (isCurrentSpotCompleted) {
-      // 撮影完了した地点のOS通知をキャンセル
-      _runNotificationOperation(
-        ref.read(notificationServiceProvider).cancel(currentSpotIndex),
-      );
-    }
-
-    if (targetIndex == null) {
-      // 全スポット完了
-      stopMonitoring();
-      return;
-    }
-
-    if (isCurrentSpotCompleted ||
-        (currentSpotIndex != null && currentSpotIndex != targetIndex)) {
-      _departureTimer?.cancel();
-      _departureTimer = null;
-      state = SpotProximityState(
-        spotIndex: targetIndex,
-        status: SpotProximityStatus.initial,
-      );
-    }
+    _shownIndexes
+        .where((index) => _isCleared(progress, index))
+        .toList()
+        .forEach(_cancelNotification);
+    final target = _targetIndex(mission, progress);
+    if (target == state?.spotIndex) return;
+    _cancelTimer();
+    state = target == null ? null : SpotProximityState(spotIndex: target);
   }
 
-  /// カレントスポット（最初の未撮影地点）のインデックスを特定する
-  int? _resolveCurrentTargetIndex(
-    MissionProgressEntity? progress,
-    int totalCount,
-  ) {
-    if (progress == null) return 0;
-    for (var i = 0; i < totalCount; i++) {
-      if (i >= progress.checkpoints.length || progress.checkpoints[i] == null) {
-        return i;
-      }
+  /// 監視するスポットの番号 (進捗を読み込んでいないか、残っていなければ null)
+  int? _targetIndex(MissionEntity mission, MissionProgressEntity? progress) {
+    if (progress == null) return null;
+    for (var i = 0; i < mission.spots.length; i++) {
+      if (!_isCleared(progress, i) && !_notifiedIndexes.contains(i)) return i;
     }
-    return null; // 全スポット撮影完了
+    return null;
   }
 
-  /// 位置情報更新ハンドラ
+  bool _isCleared(MissionProgressEntity? progress, int index) =>
+      progress != null &&
+      index < progress.checkpoints.length &&
+      progress.checkpoints[index] != null;
+
   void _onPositionUpdate(Coordinate position) {
-    final mission = _currentMission;
-    if (mission == null) return;
+    final mission = _mission;
+    final current = state;
+    if (mission == null || current == null) return;
 
-    final spots = [...mission.waypoints, mission.destination];
-    final progress = ref.read(missionProgressStoreProvider(kind)).value;
-    final targetIndex = _resolveCurrentTargetIndex(progress, spots.length);
-
-    if (targetIndex == null) {
-      // 全スポット完了
-      stopMonitoring();
-      return;
-    }
-
-    // 監視対象スポットが切り替わった場合（例: Spot 1完了 -> Spot 2へ）、状態を再初期化
-    if (state == null || state!.spotIndex != targetIndex) {
-      _departureTimer?.cancel();
-      _departureTimer = null;
-      state = SpotProximityState(
-        spotIndex: targetIndex,
-        status: SpotProximityStatus.initial,
-      );
-    }
-
-    final targetSpot = spots[targetIndex];
-    final distance = Geolocator.distanceBetween(
-      position.latitude,
-      position.longitude,
-      targetSpot.coordinate.latitude,
-      targetSpot.coordinate.longitude,
-    );
-
+    final spot = mission.spots[current.spotIndex].coordinate;
     final useCase = ref.read(evaluateSpotProximityUseCaseProvider);
-    final isPhotoTaken =
-        progress != null &&
-        targetIndex < progress.checkpoints.length &&
-        progress.checkpoints[targetIndex] != null;
-
     final result = useCase.call(
-      currentDistance: distance,
-      currentState: state!,
-      isPhotoTaken: isPhotoTaken,
-      now: DateTime.now(),
+      currentDistance: Geolocator.distanceBetween(
+        position.latitude,
+        position.longitude,
+        spot.latitude,
+        spot.longitude,
+      ),
+      currentState: current,
     );
+    state = result.state;
 
-    _applyEvaluationResult(result, targetIndex, spots);
-  }
-
-  /// 判定結果を適用し、タイマーや通知を操作する
-  void _applyEvaluationResult(
-    ProximityEvaluationResult result,
-    int targetIndex,
-    List<ImageCoordinate> spots,
-  ) {
     switch (result.action) {
       case ProximityAction.startTimer:
-        _departureTimer?.cancel();
+        _cancelTimer();
         _departureTimer = Timer(
-          Duration(
-            seconds:
-                ref
-                    .read(evaluateSpotProximityUseCaseProvider)
-                    .departureDurationSeconds,
-          ),
-          () => _onTimerExpired(targetIndex, spots),
+          useCase.departureDuration,
+          () => _notify(mission, current.spotIndex),
         );
       case ProximityAction.cancelTimer:
-        _departureTimer?.cancel();
-        _departureTimer = null;
-      case ProximityAction.cancelTimerAndComplete:
-        _departureTimer?.cancel();
-        _departureTimer = null;
-        _runNotificationOperation(
-          ref.read(notificationServiceProvider).cancel(targetIndex),
-        );
-      case ProximityAction.triggerNotification:
-        _triggerNotification(targetIndex, spots);
+        _cancelTimer();
       case ProximityAction.none:
         break;
     }
-
-    state = state?.copyWith(
-      status: result.newStatus,
-      minDistanceMeters: result.minDistanceMeters,
-      recentDistances: result.recentDistances,
-      departedAt: result.departedAt ?? state?.departedAt,
-    );
   }
 
-  /// 60秒タイマー満了コールバック
-  void _onTimerExpired(int targetIndex, List<ImageCoordinate> spots) {
-    if (state == null || state!.spotIndex != targetIndex) return;
-    if (state!.status != SpotProximityStatus.departing) return;
+  /// [index] 番目のスポットから離れたことを知らせて、次のスポットの監視へ進む
+  void _notify(MissionEntity mission, int index) {
+    final name = mission.spots[index].name;
+    final label =
+        index == mission.spots.length - 1 ? '目的地' : 'Spot ${index + 1}';
+    final spotName = name == null || name.isEmpty ? label : '$label ($name)';
 
-    // 最新の進捗を再確認（タイマー発火までに撮影が完了していないか）
-    final progress = ref.read(missionProgressStoreProvider(kind)).value;
-    final isPhotoTaken =
-        progress != null &&
-        targetIndex < progress.checkpoints.length &&
-        progress.checkpoints[targetIndex] != null;
-    if (isPhotoTaken) {
-      _departureTimer?.cancel();
-      _departureTimer = null;
-      _runNotificationOperation(
-        ref.read(notificationServiceProvider).cancel(targetIndex),
-      );
-      state = state?.copyWith(status: SpotProximityStatus.completed);
-      return;
-    }
-
-    _triggerNotification(targetIndex, spots);
-
-    state = state?.copyWith(status: SpotProximityStatus.notified);
-  }
-
-  /// 通知を発火する
-  void _triggerNotification(int targetIndex, List<ImageCoordinate> spots) {
-    final spot = spots[targetIndex];
-    final spotName =
-        targetIndex < spots.length - 1
-            ? (spot.name != null && spot.name!.isNotEmpty
-                ? 'Spot ${targetIndex + 1} (${spot.name})'
-                : 'Spot ${targetIndex + 1}')
-            : (spot.name != null && spot.name!.isNotEmpty
-                ? '目的地 (${spot.name})'
-                : '目的地');
-
+    _notifiedIndexes.add(index);
+    _shownIndexes.add(index);
     _alertEventController.add(
-      SpotDepartureAlertEvent(spotIndex: targetIndex, spotName: spotName),
+      SpotDepartureAlertEvent(spotIndex: index, spotName: spotName),
     );
-
-    // OSローカルプッシュ通知も発火
     _runNotificationOperation(
-      ref
+      () => ref
           .read(notificationServiceProvider)
           .showDepartureAlert(
-            id: targetIndex,
+            id: _notificationId(index),
             title: '写真の撮り忘れはありませんか？',
             body: '$spotName から離れています。撮影を忘れていないか確認してください。',
           ),
     );
+    _syncTarget(ref.read(missionProgressStoreProvider(kind)).value);
   }
 
-  void _runNotificationOperation(Future<void> operation) {
-    unawaited(
-      operation.catchError((Object error, StackTrace stackTrace) {
-        // 通知操作の失敗が離脱監視本体に波及しないよう捕捉
-      }),
+  void _cancelNotification(int index) {
+    _shownIndexes.remove(index);
+    _runNotificationOperation(
+      () =>
+          ref.read(notificationServiceProvider).cancel(_notificationId(index)),
     );
+  }
+
+  /// 通知の ID (ソロと協力プレイで重ならないようにする)
+  int _notificationId(int index) => kind.index * 1000 + index;
+
+  /// 通知の操作をする (失敗しても監視は続ける)
+  void _runNotificationOperation(Future<void> Function() operation) {
+    unawaited(operation().catchError((Object _) {}));
   }
 
   void _stopTracking() {
     _positionSubscription?.cancel();
     _positionSubscription = null;
+    _cancelTimer();
+  }
+
+  void _cancelTimer() {
     _departureTimer?.cancel();
     _departureTimer = null;
   }

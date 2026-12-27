@@ -15,27 +15,31 @@ import 'package:snampo/features/mission/domain/entity/spot_proximity_state.dart'
 import 'package:snampo/features/mission/presentation/store/mission_progress_store.dart';
 import 'package:snampo/features/mission/presentation/store/spot_proximity_store.dart';
 
-class FakeLocationService implements ILocationService {
+class _FakeLocationService implements ILocationService {
   final controller = StreamController<Coordinate>.broadcast();
 
   @override
-  Future<Coordinate> getCurrentPosition() async =>
-      Coordinate(latitude: 35.681236, longitude: 139.767125);
+  Future<Coordinate> getCurrentPosition() async => _northOfSpot1(0);
 
   @override
   Stream<Coordinate> getPositionStream({int distanceFilterMeters = 5}) =>
       controller.stream;
 }
 
-class FakeNotificationService implements INotificationService {
-  int? lastAlertId;
-  String? lastTitle;
-  String? lastBody;
-  int? lastCanceledId;
+class _FakeNotificationService implements INotificationService {
+  /// 表示中の通知 (ID → 本文)
+  final shown = <int, String>{};
+
+  /// 表示した回数
+  int showCount = 0;
+  int initializeCount = 0;
   bool shouldThrow = false;
 
   @override
-  Future<void> initialize() async {}
+  Future<void> initialize() async {
+    initializeCount++;
+    if (shouldThrow) throw Exception('Initialize error');
+  }
 
   @override
   Future<void> showDepartureAlert({
@@ -43,472 +47,366 @@ class FakeNotificationService implements INotificationService {
     required String title,
     required String body,
   }) async {
-    if (shouldThrow) {
-      throw Exception('Notification error');
-    }
-    lastAlertId = id;
-    lastTitle = title;
-    lastBody = body;
+    if (shouldThrow) throw Exception('Notification error');
+    showCount++;
+    shown[id] = body;
   }
 
   @override
   Future<void> cancel(int id) async {
-    if (shouldThrow) {
-      throw Exception('Cancel error');
-    }
-    lastCanceledId = id;
-    if (lastAlertId == id) {
-      lastAlertId = null;
-    }
+    if (shouldThrow) throw Exception('Cancel error');
+    shown.remove(id);
   }
 }
 
-class FakeMissionProgressStoreNotifier extends MissionProgressStoreNotifier {
+class _FakeProgress extends MissionProgressStoreNotifier {
   @override
   Future<MissionProgressEntity?> build(MissionSessionKind kind) async => null;
 
-  void setProgress(MissionProgressEntity? progress) {
-    state = AsyncData(progress);
+  void setCheckpoints(List<CheckpointProgress?> checkpoints) {
+    state = AsyncData(
+      MissionProgressEntity(
+        startedAt: DateTime(2026),
+        checkpoints: checkpoints,
+      ),
+    );
   }
 }
 
-void main() {
-  group('SpotProximityStoreNotifier', () {
-    late FakeLocationService fakeLocationService;
-    late FakeNotificationService fakeNotificationService;
-    late ProviderContainer container;
+/// Spot 1 から北へ [meters] の地点 (目的地は約 420m 北)
+Coordinate _northOfSpot1(double meters) =>
+    Coordinate(latitude: 35.6812 + meters / 110950, longitude: 139.7671);
 
-    // Spot 1: (35.6812, 139.7671)
-    // 目的地: (35.6850, 139.7671)
-    final testMission = MissionEntity(
-      departure: Coordinate(latitude: 35.6800, longitude: 139.7671),
-      destination: ImageCoordinate(
-        coordinate: Coordinate(latitude: 35.6850, longitude: 139.7671),
+const _own = CheckpointProgress(userPhotoPath: 'photo.jpg');
+const _others = CheckpointProgress(discovererUid: 'other');
+
+void main() {
+  late _FakeLocationService location;
+  late _FakeNotificationService notifications;
+  late ProviderContainer container;
+
+  final mission = MissionEntity(
+    departure: _northOfSpot1(-130),
+    destination: ImageCoordinate(
+      coordinate: _northOfSpot1(420),
+      imageBase64: '',
+      name: '東京駅',
+    ),
+    overviewPolyline: '',
+    waypoints: [
+      ImageCoordinate(
+        coordinate: _northOfSpot1(0),
         imageBase64: '',
-        name: '東京駅',
+        name: '経由地A',
       ),
-      overviewPolyline: '',
-      waypoints: [
-        ImageCoordinate(
-          coordinate: Coordinate(latitude: 35.6812, longitude: 139.7671),
-          imageBase64: '',
-          name: '経由地A',
-        ),
+    ],
+  );
+
+  setUp(() {
+    location = _FakeLocationService();
+    notifications = _FakeNotificationService();
+    container = ProviderContainer(
+      overrides: [
+        locationServiceProvider.overrideWithValue(location),
+        notificationServiceProvider.overrideWithValue(notifications),
+        missionProgressStoreProvider.overrideWith(_FakeProgress.new),
       ],
     );
+  });
 
-    setUp(() {
-      fakeLocationService = FakeLocationService();
-      fakeNotificationService = FakeNotificationService();
-      container = ProviderContainer(
-        overrides: [
-          locationServiceProvider.overrideWithValue(fakeLocationService),
-          notificationServiceProvider.overrideWithValue(
-            fakeNotificationService,
-          ),
-          missionProgressStoreProvider.overrideWith(
-            FakeMissionProgressStoreNotifier.new,
-          ),
-        ],
+  tearDown(() {
+    container.dispose();
+    location.controller.close();
+  });
+
+  /// [kind] の監視を始めて、[body] で動かす
+  void monitor(
+    void Function(
+      FakeAsync async,
+      SpotProximityStoreNotifier store,
+      List<SpotDepartureAlertEvent> alerts,
+    )
+    body, {
+    MissionSessionKind kind = MissionSessionKind.solo,
+    List<CheckpointProgress?>? checkpoints = const [null, null],
+  }) {
+    fakeAsync((async) {
+      final progress = container.read(
+        missionProgressStoreProvider(kind).notifier,
       );
+      async.flushMicrotasks();
+      if (checkpoints != null) {
+        (progress as _FakeProgress).setCheckpoints(checkpoints);
+      }
+      final store = container.read(spotProximityStoreProvider(kind).notifier);
+      final alerts = <SpotDepartureAlertEvent>[];
+      final sub = store.alertEvents.listen(alerts.add);
+      store.startMonitoring(mission);
+      async.flushMicrotasks();
+      body(async, store, alerts);
+      sub.cancel();
+      async.flushMicrotasks();
     });
+  }
 
-    tearDown(() {
-      container.dispose();
-      fakeLocationService.controller.close();
-    });
+  /// Spot 1 から北へ [meters] の地点に着く (平均が追いつくまで測位する)
+  void arrive(FakeAsync async, double meters) {
+    for (var i = 0; i < 5; i++) {
+      location.controller.add(_northOfSpot1(meters));
+      async.flushMicrotasks();
+    }
+  }
 
-    test('startMonitoring で位置情報を受信し、最接近から離脱して60秒経過で通知イベントが発火する', () {
-      fakeAsync((async) {
-        final notifier = container.read(
-          spotProximityStoreProvider(MissionSessionKind.solo).notifier,
-        );
+  void setCheckpoints(
+    FakeAsync async,
+    List<CheckpointProgress?> checkpoints, {
+    MissionSessionKind kind = MissionSessionKind.solo,
+  }) {
+    (container.read(missionProgressStoreProvider(kind).notifier)
+            as _FakeProgress)
+        .setCheckpoints(checkpoints);
+    async.flushMicrotasks();
+  }
 
-        SpotDepartureAlertEvent? receivedEvent;
-        final sub = notifier.alertEvents.listen((event) {
-          receivedEvent = event;
-        });
+  SpotProximityState? stateOf([
+    MissionSessionKind kind = MissionSessionKind.solo,
+  ]) => container.read(spotProximityStoreProvider(kind));
 
-        notifier.startMonitoring(testMission);
+  const minute = Duration(seconds: 60);
 
-        // 1. Spot 1 に向かって接近する (初期位置: 100m手前)
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6803, longitude: 139.7671),
-        );
-        async.flushMicrotasks();
-
-        final state1 = container.read(
-          spotProximityStoreProvider(MissionSessionKind.solo),
-        );
-        expect(state1, isNotNull);
-        expect(state1!.spotIndex, 0);
-        expect(state1.status, SpotProximityStatus.approaching);
-
-        // 2. Spot 1 の至近距離（最接近）を通過
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6812, longitude: 139.7671),
-        );
-        async.flushMicrotasks();
-
-        final state2 = container.read(
-          spotProximityStoreProvider(MissionSessionKind.solo),
-        );
-        expect(state2!.status, SpotProximityStatus.approaching);
-        expect(state2.minDistanceMeters! < state1.minDistanceMeters!, isTrue);
-
-        // 3. 通過して遠ざかり始める (離脱)
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6825, longitude: 139.7671),
-        );
-        async.flushMicrotasks();
-
-        final state3 = container.read(
-          spotProximityStoreProvider(MissionSessionKind.solo),
-        );
-        expect(state3!.status, SpotProximityStatus.departing);
-        expect(receivedEvent, isNull);
-
-        // 4. 59秒経過: まだ通知は来ない
+  group('通知する', () {
+    test('スポットに近づいて 30m 以上離れ、60 秒たつと通知する', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
         async.elapse(const Duration(seconds: 59));
-        expect(receivedEvent, isNull);
+        expect(alerts, isEmpty);
 
-        // 5. 60秒経過: アラートイベントが発火！
         async.elapse(const Duration(seconds: 1));
-        expect(receivedEvent, isNotNull);
-        expect(receivedEvent!.spotIndex, 0);
-        expect(receivedEvent!.spotName, contains('Spot 1'));
 
-        // OSローカル通知も発火されていることを検証
-        expect(fakeNotificationService.lastAlertId, 0);
-        expect(fakeNotificationService.lastTitle, contains('写真の撮り忘れはありませんか？'));
-        expect(fakeNotificationService.lastBody, contains('Spot 1'));
-
-        final state4 = container.read(
-          spotProximityStoreProvider(MissionSessionKind.solo),
-        );
-        expect(state4!.status, SpotProximityStatus.notified);
-
-        sub.cancel();
+        expect(alerts.single.spotIndex, 0);
+        expect(alerts.single.spotName, 'Spot 1 (経由地A)');
+        expect(notifications.shown[0], contains('Spot 1'));
       });
     });
 
-    test('離脱カウントダウン中に再接近した場合、タイマーが破棄され通知は発火しない', () {
-      fakeAsync((async) {
-        final notifier = container.read(
-          spotProximityStoreProvider(MissionSessionKind.solo).notifier,
-        );
+    test('Spot 1 をクリアしたら、次の番号のスポットを監視する', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        setCheckpoints(async, [_own, null]);
+        arrive(async, 420);
+        arrive(async, 370);
+        async.elapse(minute);
 
-        SpotDepartureAlertEvent? receivedEvent;
-        final sub = notifier.alertEvents.listen((event) {
-          receivedEvent = event;
-        });
+        expect(alerts.single.spotIndex, 1);
+        expect(alerts.single.spotName, '目的地 (東京駅)');
+      });
+    });
 
-        notifier.startMonitoring(testMission);
+    test('通知したスポットは対象から外し、次の番号へ進む', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
+        async.elapse(minute);
+        expect(stateOf()!.spotIndex, 1);
 
-        // 至近距離
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6812, longitude: 139.7671),
-        );
-        async.flushMicrotasks();
+        arrive(async, 0);
+        arrive(async, 50);
+        async.elapse(minute);
 
-        // 離脱
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6825, longitude: 139.7671),
-        );
-        async.flushMicrotasks();
+        expect(alerts, hasLength(1));
+        expect(notifications.showCount, 1);
+      });
+    });
 
+    test('監視を始めるときに、通知の許可を求める', () {
+      monitor((async, store, alerts) {
+        expect(notifications.initializeCount, 1);
+      });
+    });
+  });
+
+  group('通知しない', () {
+    test('60 秒の間に引き返したとき', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
+        async.elapse(const Duration(seconds: 30));
+        arrive(async, 10);
+        async.elapse(minute);
+
+        expect(alerts, isEmpty);
+        expect(stateOf()!.status, SpotProximityStatus.approaching);
+      });
+    });
+
+    test('60 秒の間に、自分がクリアしたとき', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
+        setCheckpoints(async, [_own, null]);
+        async.elapse(minute);
+
+        expect(alerts, isEmpty);
+        expect(notifications.showCount, 0);
+        expect(stateOf()!.spotIndex, 1);
+      });
+    });
+
+    test('60 秒の間に、協力プレイの他の人がクリアしたとき', () {
+      monitor(kind: MissionSessionKind.coop, (async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
         expect(
-          container
-              .read(spotProximityStoreProvider(MissionSessionKind.solo))!
-              .status,
+          stateOf(MissionSessionKind.coop)!.status,
           SpotProximityStatus.departing,
         );
+        setCheckpoints(async, [_others, null], kind: MissionSessionKind.coop);
+        async.elapse(minute);
 
-        // 30秒後、引き返して再び近づく
-        async.elapse(const Duration(seconds: 30));
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6815, longitude: 139.7671),
-        );
-        async.flushMicrotasks();
-
-        expect(
-          container
-              .read(spotProximityStoreProvider(MissionSessionKind.solo))!
-              .status,
-          SpotProximityStatus.approaching,
-        );
-
-        // さらに 40秒待っても通知は出ない
-        async.elapse(const Duration(seconds: 40));
-        expect(receivedEvent, isNull);
-
-        sub.cancel();
+        expect(alerts, isEmpty);
+        expect(notifications.showCount, 0);
       });
     });
 
-    test('離脱カウントダウン中に写真撮影が完了した場合（進捗更新）、タイマーが破棄され60秒経過しても通知は発火しない', () {
-      fakeAsync((async) {
-        final notifier = container.read(
-          spotProximityStoreProvider(MissionSessionKind.solo).notifier,
-        );
+    test('Spot 1 が未クリアのまま、先の番号のスポットから離れたとき', () {
+      monitor((async, store, alerts) {
+        arrive(async, 420);
+        arrive(async, 370);
+        async.elapse(minute);
 
-        SpotDepartureAlertEvent? receivedEvent;
-        final sub = notifier.alertEvents.listen((event) {
-          receivedEvent = event;
-        });
-
-        notifier.startMonitoring(testMission);
-
-        // 1. 至近距離
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6812, longitude: 139.7671),
-        );
-        async.flushMicrotasks();
-
-        // 2. 離脱
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6825, longitude: 139.7671),
-        );
-        async.flushMicrotasks();
-
-        expect(
-          container
-              .read(spotProximityStoreProvider(MissionSessionKind.solo))!
-              .status,
-          SpotProximityStatus.departing,
-        );
-
-        // 3. 30秒後、位置情報イベントがないまま写真撮影完了（進捗更新）
-        async.elapse(const Duration(seconds: 30));
-        final progressNotifier =
-            container.read(
-                  missionProgressStoreProvider(
-                    MissionSessionKind.solo,
-                  ).notifier,
-                )
-                as FakeMissionProgressStoreNotifier;
-
-        final completedProgress = MissionProgressEntity(
-          startedAt: DateTime.now(),
-          checkpoints: [
-            const CheckpointProgress(userPhotoPath: '/path/to/photo.jpg'),
-          ],
-        );
-        progressNotifier.setProgress(completedProgress);
-        async.flushMicrotasks();
-
-        // 次のスポット（インデックス1: 目的地）へ遷移し、状態が initial にリセットされている
-        expect(
-          container
-              .read(spotProximityStoreProvider(MissionSessionKind.solo))!
-              .spotIndex,
-          1,
-        );
-        expect(
-          container
-              .read(spotProximityStoreProvider(MissionSessionKind.solo))!
-              .status,
-          SpotProximityStatus.initial,
-        );
-
-        // 4. さらに40秒（合計70秒）待ってもSpot 1の撮り忘れ通知は発火しない
-        async.elapse(const Duration(seconds: 40));
-        expect(receivedEvent, isNull);
-        expect(fakeNotificationService.lastAlertId, isNull);
-
-        sub.cancel();
+        expect(alerts, isEmpty);
       });
     });
 
-    test('全スポット完了時に監視が自動停止する', () {
-      fakeAsync((async) {
-        container
-            .read(spotProximityStoreProvider(MissionSessionKind.solo).notifier)
-            .startMonitoring(testMission);
+    test('クリアした直後に、次のスポットと反対へ歩いたとき', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        setCheckpoints(async, [_own, null]);
+        arrive(async, -100);
+        async.elapse(minute);
 
-        final progressNotifier =
-            container.read(
-                  missionProgressStoreProvider(
-                    MissionSessionKind.solo,
-                  ).notifier,
-                )
-                as FakeMissionProgressStoreNotifier;
-
-        // Spot 1 & 目的地の両方が完了
-        final allCompletedProgress = MissionProgressEntity(
-          startedAt: DateTime.now(),
-          checkpoints: [
-            const CheckpointProgress(userPhotoPath: 'p1.jpg'),
-            const CheckpointProgress(userPhotoPath: 'p2.jpg'),
-          ],
-        );
-        progressNotifier.setProgress(allCompletedProgress);
-        async.flushMicrotasks();
-
-        // 全スポット完了で監視停止（state が null）
-        expect(
-          container.read(spotProximityStoreProvider(MissionSessionKind.solo)),
-          isNull,
-        );
+        expect(alerts, isEmpty);
       });
     });
 
-    test('通知発火後に写真撮影が完了した場合、発火済み通知がキャンセルされる', () {
-      fakeAsync((async) {
-        container
-            .read(spotProximityStoreProvider(MissionSessionKind.solo).notifier)
-            .startMonitoring(testMission);
+    test('進捗を読み込み終わるまでは判定しない', () {
+      monitor(checkpoints: null, (async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
+        async.elapse(minute);
 
-        // 1. 至近距離
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6812, longitude: 139.7671),
-        );
-        async.flushMicrotasks();
+        expect(alerts, isEmpty);
+        expect(stateOf(), isNull);
+      });
+    });
+  });
 
-        // 2. 離脱
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6825, longitude: 139.7671),
-        );
-        async.flushMicrotasks();
+  group('クリアの反映', () {
+    test('通知したあとにクリアすると、表示中の通知を消す', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
+        async.elapse(minute);
+        expect(notifications.shown, contains(0));
 
-        // 3. 60秒経過して通知発火
-        async.elapse(const Duration(seconds: 60));
-        expect(fakeNotificationService.lastAlertId, 0);
+        setCheckpoints(async, [_own, null]);
 
-        // 4. 通知発火後に写真撮影が完了（進捗更新）
-        final progressNotifier =
-            container.read(
-                  missionProgressStoreProvider(
-                    MissionSessionKind.solo,
-                  ).notifier,
-                )
-                as FakeMissionProgressStoreNotifier;
-        final completedProgress = MissionProgressEntity(
-          startedAt: DateTime.now(),
-          checkpoints: [
-            const CheckpointProgress(userPhotoPath: '/path/to/photo.jpg'),
-          ],
-        );
-        progressNotifier.setProgress(completedProgress);
-        async.flushMicrotasks();
-
-        // Spot 0 の通知がキャンセルされていることを検証
-        expect(fakeNotificationService.lastCanceledId, 0);
-        expect(fakeNotificationService.lastAlertId, isNull);
+        expect(notifications.shown, isEmpty);
       });
     });
 
-    test('stopMonitoring でタイマーとストリームが破棄され状態がnullになる', () {
-      container
-          .read(spotProximityStoreProvider(MissionSessionKind.solo).notifier)
-          .startMonitoring(testMission);
-      fakeLocationService.controller.add(
-        Coordinate(latitude: 35.6803, longitude: 139.7671),
-      );
+    test('全スポットをクリアすると、監視する対象がなくなる', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        setCheckpoints(async, [_own, _own]);
 
-      container
-          .read(spotProximityStoreProvider(MissionSessionKind.solo).notifier)
-          .stopMonitoring();
-      expect(
-        container.read(spotProximityStoreProvider(MissionSessionKind.solo)),
-        isNull,
-      );
-    });
-
-    test('stopMonitoring 後に再度 startMonitoring しても alertEvents が機能する', () {
-      fakeAsync((async) {
-        final notifier = container.read(
-          spotProximityStoreProvider(MissionSessionKind.solo).notifier,
-        );
-        notifier.startMonitoring(testMission);
-        notifier.stopMonitoring();
-
-        SpotDepartureAlertEvent? receivedEvent;
-        final sub = notifier.alertEvents.listen((event) {
-          receivedEvent = event;
-        });
-
-        // 2回目の監視開始
-        notifier.startMonitoring(testMission);
-
-        // 接近 -> 離脱 -> 60秒
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6812, longitude: 139.7671),
-        );
-        async.flushMicrotasks();
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6825, longitude: 139.7671),
-        );
-        async.flushMicrotasks();
-
-        async.elapse(const Duration(seconds: 60));
-        expect(receivedEvent, isNotNull);
-        expect(receivedEvent?.spotIndex, 0);
-
-        sub.cancel();
+        expect(stateOf(), isNull);
       });
     });
 
-    test('位置情報ストリームでエラーが発生した際、トラッキングが安全に停止される', () {
-      fakeAsync((async) {
-        final notifier = container.read(
-          spotProximityStoreProvider(MissionSessionKind.solo).notifier,
-        );
-        notifier.startMonitoring(testMission);
+    test('発見の共有に失敗して最後のスポットが未クリアに戻ったら、監視を再開する', () {
+      monitor(kind: MissionSessionKind.coop, checkpoints: [_others, null], (
+        async,
+        store,
+        alerts,
+      ) {
+        arrive(async, 420);
+        setCheckpoints(async, [_others, _own], kind: MissionSessionKind.coop);
+        setCheckpoints(async, [_others, null], kind: MissionSessionKind.coop);
+        arrive(async, 420);
+        arrive(async, 370);
+        async.elapse(minute);
 
-        // 初回位置情報を送信して状態を生成
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6812, longitude: 139.7671),
-        );
-        async.flushMicrotasks();
+        expect(alerts.single.spotIndex, 1);
+      });
+    });
+  });
 
-        final stateBeforeError = container.read(
-          spotProximityStoreProvider(MissionSessionKind.solo),
-        );
-        expect(stateBeforeError, isNotNull);
+  test('ソロと協力プレイで、通知の ID が重ならない', () {
+    for (final kind in MissionSessionKind.values) {
+      monitor(kind: kind, (async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
+        async.elapse(minute);
+      });
+    }
 
-        // エラーを送信してマイクロタスクを実行
-        fakeLocationService.controller.addError(Exception('GPS error'));
-        async.flushMicrotasks();
+    expect(notifications.shown, hasLength(2));
+  });
 
-        // トラッキング停止後、後続の位置情報が届いても状態が更新されないことを検証
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6800, longitude: 139.7670),
-        );
-        async.flushMicrotasks();
+  group('監視の開始と停止', () {
+    test('止めると、タイマーと表示中の通知がなくなる', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
+        async.elapse(minute);
+        arrive(async, 420);
+        arrive(async, 370);
+        store.stopMonitoring();
+        async.elapse(minute);
 
-        final stateAfterSubsequent = container.read(
-          spotProximityStoreProvider(MissionSessionKind.solo),
-        );
-        expect(stateAfterSubsequent, equals(stateBeforeError));
+        expect(stateOf(), isNull);
+        expect(alerts, hasLength(1));
+        expect(notifications.shown, isEmpty);
       });
     });
 
-    test('通知の送信やキャンセルが例外を投げても、エラーが回収され監視処理がクラッシュしない', () {
-      fakeAsync((async) {
-        fakeNotificationService.shouldThrow = true;
-        final notifier = container.read(
-          spotProximityStoreProvider(MissionSessionKind.solo).notifier,
-        );
-        notifier.startMonitoring(testMission);
+    test('止めたあとに始め直しても、通知する', () {
+      monitor((async, store, alerts) {
+        store
+          ..stopMonitoring()
+          ..startMonitoring(mission);
+        arrive(async, 0);
+        arrive(async, 50);
+        async.elapse(minute);
 
-        // 接近 -> 離脱 -> 60秒（通知発火）
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6812, longitude: 139.7671),
-        );
+        expect(alerts, hasLength(1));
+      });
+    });
+
+    test('位置情報でエラーが起きたら、監視を止める', () {
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        location.controller.addError(Exception('GPS error'));
         async.flushMicrotasks();
-        fakeLocationService.controller.add(
-          Coordinate(latitude: 35.6825, longitude: 139.7671),
-        );
+        arrive(async, 50);
+        async.elapse(minute);
+
+        expect(alerts, isEmpty);
+      });
+    });
+
+    test('通知の操作が失敗しても、監視を続ける', () {
+      notifications.shouldThrow = true;
+      monitor((async, store, alerts) {
+        arrive(async, 0);
+        arrive(async, 50);
+        async.elapse(minute);
+
+        expect(alerts, hasLength(1));
+        expect(store.stopMonitoring, returnsNormally);
         async.flushMicrotasks();
-
-        expect(
-          () => async.elapse(const Duration(seconds: 60)),
-          returnsNormally,
-        );
-
-        // 監視停止時のキャンセルエラーもクラッシュしない
-        expect(notifier.stopMonitoring, returnsNormally);
       });
     });
   });

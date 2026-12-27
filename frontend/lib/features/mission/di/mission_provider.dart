@@ -94,8 +94,8 @@ EvaluateSpotProximityUseCase evaluateSpotProximityUseCase(Ref ref) {
   return const EvaluateSpotProximityUseCase();
 }
 
-/// 通知サービスのプロバイダー
-@riverpod
+/// 通知サービスのプロバイダー (通知の初期化を 1 回で済ませるため、使い回す)
+@Riverpod(keepAlive: true)
 INotificationService notificationService(Ref ref) {
   return LocalNotificationService();
 }
