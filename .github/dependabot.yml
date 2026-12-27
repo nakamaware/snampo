@@ -70,10 +70,14 @@ updates:
   # アクションは v4 のようにメジャーバージョンで指定しているので、メジャーバージョンも更新する
   - package-ecosystem: github-actions
     directories:
-      - "/"
+      - "/" # .github/workflows/ のこと
       - "/.github/actions/*"
     schedule:
       interval: monthly
+    ignore:
+      # HashiCorp が、CI の侵害 (HCSEC-2026-64) を受けて自動更新を控えるよう呼びかけている。
+      # 解除されたら外す
+      - dependency-name: "hashicorp/*"
     groups:
       github-actions:
         applies-to: version-updates
