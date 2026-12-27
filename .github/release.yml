@@ -3,13 +3,13 @@
 # (feat と fix のラベルは .github/workflows/label-pr.yml が付ける)
 changelog:
   categories:
-    - title: 機能追加
+    - title: Features
       labels: [feat]
-    - title: 修正
+    - title: Bug Fixes
       labels: [fix]
-    - title: その他
+    - title: Other Changes
       labels: ["*"]
       exclude:
         labels: [dependencies]
-    - title: 依存関係の更新
+    - title: Dependencies
       labels: [dependencies]
