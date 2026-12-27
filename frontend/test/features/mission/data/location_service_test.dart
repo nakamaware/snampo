@@ -11,17 +11,10 @@ class _FakeGeolocatorPlatform extends GeolocatorPlatform {
   @override
   Future<Position> getCurrentPosition({LocationSettings? locationSettings}) =>
       _result();
-}
-
-/// 位置のストリームで [error] が起きる Geolocator
-class _ErrorGeolocatorPlatform extends GeolocatorPlatform {
-  _ErrorGeolocatorPlatform(this.error);
-
-  final Exception error;
 
   @override
   Stream<Position> getPositionStream({LocationSettings? locationSettings}) =>
-      Stream.error(error);
+      Stream.fromFuture(Future.sync(_result));
 }
 
 Position _position() => Position(
@@ -79,20 +72,25 @@ void main() {
   });
 
   group('LocationService.getPositionStream', () {
-    test('位置情報がオフになるか確認を断られたら、LocationUnavailableException にする', () {
-      GeolocatorPlatform.instance = _ErrorGeolocatorPlatform(
-        const LocationServiceDisabledException(),
-      );
+    for (final error in const [
+      LocationServiceDisabledException(),
+      PermissionDeniedException('denied'),
+    ]) {
+      test('${error.runtimeType} は LocationUnavailableException にする', () {
+        GeolocatorPlatform.instance = _FakeGeolocatorPlatform(
+          () => throw error,
+        );
 
-      expect(
-        LocationService().getPositionStream(),
-        emitsError(isA<LocationUnavailableException>()),
-      );
-    });
+        expect(
+          LocationService().getPositionStream(),
+          emitsError(isA<LocationUnavailableException>()),
+        );
+      });
+    }
 
     test('ほかのエラーは、そのまま流す', () {
-      GeolocatorPlatform.instance = _ErrorGeolocatorPlatform(
-        const PositionUpdateException('temporary'),
+      GeolocatorPlatform.instance = _FakeGeolocatorPlatform(
+        () => throw const PositionUpdateException('temporary'),
       );
 
       expect(

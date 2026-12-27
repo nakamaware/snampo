@@ -26,5 +26,7 @@ abstract class ILocationService {
   Future<bool> isAvailable();
 
   /// 位置情報の変更を監視するストリーム
+  ///
+  /// 端末の位置情報がオフ、または権限がなければ [LocationUnavailableException] が流れる。
   Stream<Coordinate> getPositionStream();
 }

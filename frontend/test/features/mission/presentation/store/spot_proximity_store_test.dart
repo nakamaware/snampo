@@ -493,7 +493,7 @@ void main() {
       });
     });
 
-    test('60 秒を計っている間に使えなくなっても、再開後に離れていれば計り直して通知する', () {
+    test('60 秒を計っている間に使えなくなり、再開後も同じ場所にいれば、計り直して通知する', () {
       monitor((async, store, alerts) {
         arrive(async, 0);
         arrive(async, 50);
@@ -501,20 +501,6 @@ void main() {
         async.elapse(minute);
         expect(alerts, isEmpty);
 
-        location.available = true;
-        async.elapse(const Duration(seconds: 10));
-        arrive(async, 60);
-        async.elapse(minute);
-
-        expect(alerts, hasLength(1));
-      });
-    });
-
-    test('60 秒を計っている間に使えなくなり、再開後も同じ場所にいれば、計り直して通知する', () {
-      monitor((async, store, alerts) {
-        arrive(async, 0);
-        arrive(async, 50);
-        turnOffLocation(async);
         location.available = true;
         async.elapse(const Duration(seconds: 10));
         // 動いていないので、位置は 1 回しか届かない

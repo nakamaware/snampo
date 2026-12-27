@@ -19,10 +19,8 @@ class LocationService implements ILocationService {
       position = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
       );
-    } on LocationServiceDisabledException catch (e) {
-      // Android で「位置情報の精度」の確認を断った場合もここに来る
-      throw LocationUnavailableException(e.toString());
-    } on PermissionDeniedException catch (e) {
+    } on Exception catch (e) {
+      if (!_isUnavailable(e)) rethrow;
       throw LocationUnavailableException(e.toString());
     }
     return _toCoordinate(position);
@@ -45,12 +43,16 @@ class LocationService implements ILocationService {
     );
     return Geolocator.getPositionStream(locationSettings: locationSettings)
         .handleError(
-          // Android で「位置情報の精度」の確認を断った場合もここに来る
           (Object e) => throw LocationUnavailableException(e.toString()),
-          test: (e) => e is LocationServiceDisabledException,
+          test: _isUnavailable,
         )
         .map(_toCoordinate);
   }
+
+  /// 位置情報がオフか、権限がないか (Android で「位置情報の精度」の確認を断った場合も含む)
+  bool _isUnavailable(Object? error) =>
+      error is LocationServiceDisabledException ||
+      error is PermissionDeniedException;
 
   Coordinate _toCoordinate(Position position) =>
       Coordinate(latitude: position.latitude, longitude: position.longitude);

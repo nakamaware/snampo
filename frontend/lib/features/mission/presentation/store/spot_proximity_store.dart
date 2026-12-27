@@ -209,17 +209,14 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
       // 止まっている間に動いたかもしれないので、前の距離は平均に入れない
       state = current!.copyWith(recentDistances: const []);
     }
-    if (error is LocationUnavailableException && await _isLocationAvailable()) {
-      return;
-    }
-    if (!ref.mounted) return;
-    // 確かめている間に、監視を止めたか始め直した
-    if (_mission == null ||
-        _positionSubscription != null ||
-        _recoveryTimer != null) {
-      return;
-    }
     _waitForRecovery();
+    if (error is! LocationUnavailableException) return;
+    final timer = _recoveryTimer;
+    if (!await _isLocationAvailable()) return;
+    // 確かめている間に、監視を止めたか始め直した
+    if (!identical(_recoveryTimer, timer)) return;
+    timer?.cancel();
+    _recoveryTimer = null;
   }
 
   Future<bool> _isLocationAvailable() => ref
