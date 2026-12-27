@@ -1,18 +1,25 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-release-config.json
 # リリースノートの見出し。タグを付けると、マージしたPRをラベルごとに分けて載せる
 # (ラベルは .github/labeler.yml が付ける)
+#
+# 1つのPRは、最初に当てはまった見出しだけに載る。片方の変更を見落とさないよう、
+# ラベルが2つ以上あるPRは「複数にまたがる変更」に載せる
 changelog:
   categories:
     - title: フロントエンド
       labels: [APP]
       exclude:
-        labels: [dependencies]
+        labels: [BE, Infra, dependencies]
     - title: バックエンド
       labels: [BE]
       exclude:
-        labels: [dependencies]
+        labels: [APP, Infra, dependencies]
     - title: インフラ
       labels: [Infra]
+      exclude:
+        labels: [APP, BE, dependencies]
+    - title: 複数にまたがる変更
+      labels: [APP, BE, Infra]
       exclude:
         labels: [dependencies]
     - title: その他
