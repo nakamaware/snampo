@@ -16,8 +16,6 @@ class DepartureAlertSettingStore extends _$DepartureAlertSettingStore {
       key: 'DepartureAlertSettingStore',
       encode: jsonEncode,
       decode: (encoded) => jsonDecode(encoded) as bool,
-      // 既定では 2 日で消えてオンに戻るので、期限を付けない
-      options: const StorageOptions(cacheTime: StorageCacheTime.unsafe_forever),
     ).future;
     return state.value ?? true;
   }
