@@ -4,9 +4,11 @@
 """
 
 import logging
+import unicodedata
 
 from injector import inject
 
+from app.application.gateway_interfaces.apple_maps_gateway import is_apple_place_id
 from app.application.gateway_interfaces.google_maps_gateway import GoogleMapsGateway
 from app.application.services import (
     LandmarkImageSelectionService,
@@ -20,6 +22,7 @@ from app.config import (
     LANDMARK_SEARCH_TARGET_COUNT,
     MIDPOINT_DEDUP_MIN_DISTANCE_TO_DESTINATION_M,
     MIDPOINT_MIN_SEARCH_RADIUS_M,
+    SAME_FACILITY_MAX_DISTANCE_M,
 )
 from app.domain.exceptions import (
     ExternalServiceError,
@@ -195,7 +198,10 @@ class GenerateRouteUseCase:
 
                 if landmarks:
                     filtered_landmarks = self._filter_midpoint_landmark_candidates(
-                        landmarks, used_place_ids, destination_coordinate
+                        landmarks,
+                        used_place_ids,
+                        destination_coordinate,
+                        destination_landmark,
                     )
                     if not filtered_landmarks:
                         logger.warning(
@@ -269,6 +275,7 @@ class GenerateRouteUseCase:
         landmarks: list[Landmark],
         used_place_ids: set[str],
         destination_coordinate: Coordinate,
+        destination_landmark: Landmark | None = None,
     ) -> list[Landmark]:
         """中間地点用に、目的地・既採用地点と重複するランドマークを除いた候補を返す"""
         out: list[Landmark] = []
@@ -280,5 +287,23 @@ class GenerateRouteUseCase:
                 < MIDPOINT_DEDUP_MIN_DISTANCE_TO_DESTINATION_M
             ):
                 continue
+            if destination_landmark is not None and _is_same_facility_as_apple(
+                lm, destination_landmark
+            ):
+                continue
             out.append(lm)
         return out
+
+
+def _is_same_facility_as_apple(landmark: Landmark, apple_landmark: Landmark) -> bool:
+    """Apple Mapsで見つけた施設と同じ施設か。サービスごとにIDが違うため、名前と近さで比べる"""
+    return (
+        is_apple_place_id(apple_landmark.place_id)
+        and _normalize_name(landmark.display_name) == _normalize_name(apple_landmark.display_name)
+        and coordinate_service.calculate_distance(landmark.coordinate, apple_landmark.coordinate)
+        < SAME_FACILITY_MAX_DISTANCE_M
+    )
+
+
+def _normalize_name(name: str) -> str:
+    return "".join(unicodedata.normalize("NFKC", name).split()).casefold()

@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 
 from pydantic import BaseModel, Discriminator, Field
 
+from app.application.gateway_interfaces.apple_maps_gateway import is_apple_place_id
 from app.application.usecases.route_result_dto import RoutePointDto, RouteResultDto
 from app.domain.services.spot_id_service import build_spot_id
 from app.domain.value_objects.coordinate import Coordinate
@@ -180,6 +181,7 @@ def _build_google_maps_url(coordinate: Coordinate, place_id: str | None) -> str:
     """Google Mapsで地点詳細を開くURLを構築する"""
     lat, lng = coordinate.to_float_tuple()
     query = {"api": "1", "query": f"{lat},{lng}"}
-    if place_id:
+    # AppleのIDはGoogle MapsのPlace IDとして使えない
+    if place_id and not is_apple_place_id(place_id):
         query["query_place_id"] = place_id
     return f"https://www.google.com/maps/search/?{urlencode(query)}"

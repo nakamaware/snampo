@@ -3,10 +3,12 @@
 スポット (中間地点・目的地) を識別する ID を組み立てます。
 
 - ランドマークがあるスポットは Places API の place_id をそのまま使う
+- Apple Maps で見つけたランドマークの place_id には `apple~` が付く
 - ランドマークがないスポット (目的地指定モードの目的地) は RFC 5870 の geo URI
   (`geo:{lat},{lng}`、小数 6 桁) を使う
 
-place_id は英数字と `_`、`-` だけでできているため、`:` や `,` を含む geo URI とは衝突しません。
+Places API の place_id は英数字と `_`、`-` だけでできているため、
+`:` や `,` を含む geo URI とは衝突しません。
 """
 
 from app.domain.value_objects import Coordinate, Landmark
