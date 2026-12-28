@@ -81,7 +81,7 @@ final class SpotProximityStoreNotifierProvider
 }
 
 String _$spotProximityStoreNotifierHash() =>
-    r'48597216f0a10af3de41c69fc66a8a22cd00eee5';
+    r'3210e018c31e1ae00527deb5cded47417dd73006';
 
 /// 撮らずにスポットから離れたことを見つけて、この端末に通知するストア
 ///
