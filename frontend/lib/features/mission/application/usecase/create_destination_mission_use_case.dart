@@ -30,8 +30,8 @@ class CreateDestinationMissionUseCase {
       );
 
       return missionInfo;
-    } catch (e) {
-      throw Exception('ミッション情報の取得に失敗しました: $e');
+    } catch (e, st) {
+      Error.throwWithStackTrace(Exception('ミッション情報の取得に失敗しました: $e'), st);
     }
   }
 }
