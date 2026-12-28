@@ -1,0 +1,61 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'departure_alert_setting_store.dart';
+
+// **************************************************************************
+// RiverpodGenerator
+// **************************************************************************
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, type=warning
+/// 撮り忘れの通知を出すか
+
+@ProviderFor(DepartureAlertSettingStore)
+final departureAlertSettingStoreProvider =
+    DepartureAlertSettingStoreProvider._();
+
+/// 撮り忘れの通知を出すか
+final class DepartureAlertSettingStoreProvider
+    extends $AsyncNotifierProvider<DepartureAlertSettingStore, bool> {
+  /// 撮り忘れの通知を出すか
+  DepartureAlertSettingStoreProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'departureAlertSettingStoreProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$departureAlertSettingStoreHash();
+
+  @$internal
+  @override
+  DepartureAlertSettingStore create() => DepartureAlertSettingStore();
+}
+
+String _$departureAlertSettingStoreHash() =>
+    r'9a88a2f39641979c93e5b2202dc48bc24ae6b6ec';
+
+/// 撮り忘れの通知を出すか
+
+abstract class _$DepartureAlertSettingStore extends $AsyncNotifier<bool> {
+  FutureOr<bool> build();
+  @$mustCallSuper
+  @override
+  void runBuild() {
+    final ref = this.ref as $Ref<AsyncValue<bool>, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<bool>, bool>,
+              AsyncValue<bool>,
+              Object?,
+              Object?
+            >;
+    element.handleCreate(ref, build);
+  }
+}

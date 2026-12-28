@@ -10,6 +10,7 @@ import 'package:snampo/features/mission/domain/entity/mission_entity.dart';
 import 'package:snampo/features/mission/domain/entity/spot_proximity_state.dart';
 import 'package:snampo/features/mission/presentation/hook/use_spot_departure_alert.dart';
 import 'package:snampo/features/mission/presentation/store/spot_proximity_store.dart';
+import 'package:snampo/features/settings/presentation/store/departure_alert_setting_store.dart';
 
 /// 監視の開始と停止だけを記録するストア
 class _FakeSpotProximityStore extends SpotProximityStoreNotifier {
@@ -36,6 +37,16 @@ class _FakeSpotProximityStore extends SpotProximityStoreNotifier {
   void alert() => _alerts.add(
     const SpotDepartureAlertEvent(spotIndex: 0, spotName: 'Spot 1'),
   );
+}
+
+/// 読み込みが終わる時点をテストで決める設定
+class _FakeSetting extends DepartureAlertSettingStore {
+  _FakeSetting(this._saved);
+
+  final Future<bool> _saved;
+
+  @override
+  Future<bool> build() => _saved;
 }
 
 class _HookPage extends HookConsumerWidget {
@@ -65,18 +76,31 @@ void main() {
 
   setUp(() => store = _FakeSpotProximityStore());
 
-  Future<void> pumpPage(WidgetTester tester, MissionEntity? mission) async {
+  /// 設定の読み込みと、そのあとの監視の開始まで進める
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pumpPage(
+    WidgetTester tester,
+    MissionEntity? mission, {
+    Future<bool>? setting,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           spotProximityStoreProvider(
             MissionSessionKind.solo,
           ).overrideWith(() => store),
+          departureAlertSettingStoreProvider.overrideWith(
+            () => _FakeSetting(setting ?? Future.value(true)),
+          ),
         ],
         child: MaterialApp(home: _HookPage(mission)),
       ),
     );
-    await tester.pumpAndSettle();
+    await settle(tester);
   }
 
   Future<void> closePage(WidgetTester tester) async {
@@ -111,5 +135,25 @@ void main() {
 
     await closePage(tester);
     expect(store.monitoring, isNull);
+  });
+
+  testWidgets('設定がオフなら、監視を始めない', (tester) async {
+    await pumpPage(tester, mission, setting: Future.value(false));
+
+    expect(store.monitoring, isNull);
+
+    await closePage(tester);
+  });
+
+  testWidgets('設定を読み込むまでは、監視を始めない', (tester) async {
+    final setting = Completer<bool>();
+    await pumpPage(tester, mission, setting: setting.future);
+    expect(store.monitoring, isNull);
+
+    setting.complete(true);
+    await settle(tester);
+    expect(store.monitoring, mission);
+
+    await closePage(tester);
   });
 }
