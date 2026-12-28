@@ -99,38 +99,39 @@ class MissionPage extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     log('MissionPage build');
-    // ミッション確定時: チェックポイント数を進捗ストアに載せる（旧 HEAD）。
-    // これが無いと missionProgressStore.savePhoto が正しく繋がらない。
-    //
-    // さらに API で新規取得した場合のみ persistedMissionProvider へ書き込み、
-    // ホームの「再開」と整合させる。resume 時は既に DB に同一内容があるのでスキップ。
-    ref.listen(missionStoreProvider(_params), (prev, next) {
-      next.whenData((mission) {
-        // 再開時は missionProgressStore が SQLite から復元済みなので、
-        // startProgress するとチェックポイントが空に上書きされ写真が消える。
-        if (_params is! MissionStoreParamsResume) {
-          // 新規開始前に、捨てる進捗の mission_photos を削除してから始める
-          // （startProgress だけだとパス参照が失われオーファンが残る）
-          final progressNotifier = ref.read(
-            missionProgressStoreProvider(MissionSessionKind.solo).notifier,
-          );
-          final persistedNotifier = ref.read(
-            persistedMissionProvider(MissionSessionKind.solo).notifier,
-          );
-          final checkpointCount = mission.spots.length;
-          Future(() async {
-            await progressNotifier.restartProgress(checkpointCount);
-            persistedNotifier.setMission(mission);
-          });
-        }
-      });
-    });
-
     final extension = this.extension;
     final missionAsyncValue = ref.watch(missionStoreProvider(_params));
+    final mission = missionAsyncValue.value;
+    final preparationAttempt = useState(0);
+    // 用意が終わる前に撮影すると、保存した写真が失われるので、終わるまで画面を出さない
+    final preparation = useFuture(
+      useMemoized(
+        () => mission == null ? null : _prepareProgress(ref, mission),
+        [mission, preparationAttempt.value],
+      ),
+      preserveState: false,
+    );
 
     return missionAsyncValue.when(
       data: (missionInfo) {
+        if (preparation.hasError) {
+          log(
+            'ミッションの進捗を用意できませんでした',
+            error: preparation.error,
+            stackTrace: preparation.stackTrace,
+          );
+          return MissionErrorView(
+            onRetry: () {
+              ref.invalidate(missionProgressStoreProvider(kind));
+              preparationAttempt.value++;
+            },
+            guidance: 'アプリを開き直して、もう一度お試しください',
+            actions: extension?.topActions(context) ?? const [],
+          );
+        }
+        if (preparation.connectionState != ConnectionState.done) {
+          return const MissionLoadingView();
+        }
         final body = Stack(
           children: [
             MapView(currentLocation: missionInfo.departure, params: _params),
@@ -166,6 +167,29 @@ class MissionPage extends HookConsumerWidget {
         );
       },
     );
+  }
+
+  /// [mission] を遊べるように、進捗を用意する
+  ///
+  /// - 新しいミッション: 前の進捗と写真を片付けて始め、「続きから」で開けるようにミッションも保存する
+  /// - ソロの再開: 進捗がないか、スポットの数がミッションと合わないときだけ始め直す
+  /// - 協力プレイ: ルームの情報から用意するので、ここでは何もしない
+  Future<void> _prepareProgress(WidgetRef ref, MissionEntity mission) async {
+    if (kind != MissionSessionKind.solo) return;
+    final progressNotifier = ref.read(
+      missionProgressStoreProvider(kind).notifier,
+    );
+    final spotCount = mission.spots.length;
+    if (_params is MissionStoreParamsResume) {
+      final saved = await ref.read(missionProgressStoreProvider(kind).future);
+      if (saved?.checkpoints.length != spotCount) {
+        await progressNotifier.restartProgress(spotCount);
+      }
+      return;
+    }
+    final persistedNotifier = ref.read(persistedMissionProvider(kind).notifier);
+    await progressNotifier.restartProgress(spotCount);
+    persistedNotifier.setMission(mission);
   }
 }
 

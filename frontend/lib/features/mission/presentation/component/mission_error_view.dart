@@ -10,6 +10,7 @@ class MissionErrorView extends StatelessWidget {
   const MissionErrorView({
     required this.onRetry,
     this.locationUnavailable = false,
+    this.guidance,
     this.detail,
     this.actions = const [],
     super.key,
@@ -20,6 +21,9 @@ class MissionErrorView extends StatelessWidget {
 
   /// 現在地を取得できなかったか (位置情報をオンにする案内を出す)
   final bool locationUnavailable;
+
+  /// どうすればよいかの案内 (null なら、電波か位置情報の案内)
+  final String? guidance;
 
   /// エラーの詳細 (開発用。null なら出さない)
   final String? detail;
@@ -65,9 +69,10 @@ class MissionErrorView extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      locationUnavailable
-                          ? '端末の位置情報をオンにして、\nもう一度お試しください'
-                          : '電波の良い場所で、もう一度お試しください',
+                      guidance ??
+                          (locationUnavailable
+                              ? '端末の位置情報をオンにして、\nもう一度お試しください'
+                              : '電波の良い場所で、もう一度お試しください'),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colorScheme.onSurfaceVariant,
