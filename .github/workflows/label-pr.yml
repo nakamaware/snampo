@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Label PR
+
+on:
+  pull_request:
+    types: [opened, edited]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  label:
+    # dependabot のPRには dependencies ラベルが付くので、対象にしない
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      # リリースノートで見出しを分ける type だけを対象にする (.github/release.yml)
+      # タイトルを変えたときに古いラベルが残らないよう、当てはまらないものは外す
+      - name: タイトルの type と同じ名前のラベルを付ける
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          args=()
+          for type in feat perf fix revert; do
+            if [[ "$TITLE" =~ ^"$type"(\([^\)]*\))?!?: ]]; then
+              args+=(--add-label "$type")
+            else
+              args+=(--remove-label "$type")
+            fi
+          done
+          gh pr edit "$PR_URL" "${args[@]}"

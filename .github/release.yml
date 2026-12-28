@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-release-config.json
+# リリースノートの見出し。マージしたPRをラベルごとに分けて載せる
+# (dependencies 以外のラベルは .github/workflows/label-pr.yml が付ける)
+changelog:
+  categories:
+    - title: Features
+      labels: [feat, perf]
+    - title: Bug Fixes
+      labels: [fix, revert]
+    - title: Other Changes
+      labels: ["*"]
+      exclude:
+        labels: [dependencies]
+    - title: Dependencies
+      labels: [dependencies]
