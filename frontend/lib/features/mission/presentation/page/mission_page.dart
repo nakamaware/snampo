@@ -196,41 +196,16 @@ class _MapViewState extends ConsumerState<MapView> {
   /// マップの表示制御用
   late GoogleMapController mapController;
 
-  /// ポリラインの座標リスト
-  final List<LatLng> _polylineCoordinates = [];
-  final Set<Polyline> _polylines = {};
+  /// ルートの座標。ミッションが同じ間は、作り直すたびにデコードしない
+  String? _decodedPolyline;
+  List<LatLng> _route = const [];
 
-  @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // main: [missionStoreProvider]（params 付き）でポリラインを一度だけデコードして描画
-    ref.watch(missionStoreProvider(widget.params)).whenData((missionInfo) {
-      final encodedPolyline = missionInfo.overviewPolyline;
-      if (encodedPolyline.isNotEmpty && _polylineCoordinates.isEmpty) {
-        final coordinates = decodePolyline(encodedPolyline);
-        if (coordinates.isNotEmpty) {
-          _polylineCoordinates.addAll(coordinates);
-
-          if (mounted) {
-            setState(() {
-              _polylines.add(
-                Polyline(
-                  polylineId: const PolylineId('poly'),
-                  points: _polylineCoordinates,
-                  color: Colors.blue,
-                  width: 3,
-                ),
-              );
-            });
-          }
-        }
-      }
-    });
+  List<LatLng> _routeOf(String encodedPolyline) {
+    if (encodedPolyline != _decodedPolyline) {
+      _decodedPolyline = encodedPolyline;
+      _route = decodePolylineOrEmpty(encodedPolyline);
+    }
+    return _route;
   }
 
   @override
@@ -246,6 +221,7 @@ class _MapViewState extends ConsumerState<MapView> {
     }
 
     final target = missionInfo.destination;
+    final route = _routeOf(missionInfo.overviewPolyline);
     final currentLat = widget.currentLocation.latitude;
     final currentLng = widget.currentLocation.longitude;
 
@@ -274,7 +250,15 @@ class _MapViewState extends ConsumerState<MapView> {
                   ),
                 ),
               },
-              polylines: _polylines,
+              polylines: {
+                if (route.isNotEmpty)
+                  Polyline(
+                    polylineId: const PolylineId('poly'),
+                    points: route,
+                    color: Colors.blue,
+                    width: 3,
+                  ),
+              },
               padding: EdgeInsets.only(
                 top: MediaQuery.paddingOf(context).top + MapTopBar.height,
                 bottom: MediaQuery.paddingOf(context).bottom + 130,
