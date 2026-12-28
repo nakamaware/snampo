@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -12,7 +11,7 @@ import 'package:snampo/features/mission/presentation/util/map_overlay_util.dart'
 /// スポット結果画面用マップ
 ///
 /// スポット位置・撮影位置・撮影方向コーンをオーバーレイ表示する。
-/// 撮影位置が取得できている場合は両点が収まるようにカメラを自動調整する。
+/// 最初から、すべてのマーカーが収まる位置と拡大率で開く。
 class SpotResultMap extends StatefulWidget {
   /// [SpotResultMap] のコンストラクタ
   const SpotResultMap({
@@ -112,34 +111,49 @@ class _SpotResultMapState extends State<SpotResultMap> {
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
-      child: GoogleMap(
-        initialCameraPosition: CameraPosition(target: spotLatLng, zoom: 16),
-        onMapCreated: (controller) {
-          _controller = controller;
-          _onMapReady(spotLatLng, shotLatLng);
-        },
-        markers: _buildMarkers(spotLatLng, shotLatLng),
-        polylines: _buildPolylines(spotLatLng, shotLatLng, cs),
-        polygons: _buildPolygons(shotLatLng, capturedHeading),
-        zoomControlsEnabled: true,
-        scrollGesturesEnabled: true,
-        zoomGesturesEnabled: true,
-        rotateGesturesEnabled: true,
-        myLocationButtonEnabled: false,
-        compassEnabled: true,
-        gestureRecognizers: {
-          Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
-        },
+      child: LayoutBuilder(
+        builder:
+            (context, constraints) => GoogleMap(
+              initialCameraPosition: cameraPositionFitting([
+                spotLatLng,
+                if (shotLatLng != null) shotLatLng,
+                if (_streetViewLatLng case final position?) position,
+              ], size: constraints.biggest),
+              onMapCreated: (controller) {
+                _controller = controller;
+                _openLandmarkInfoWindow();
+              },
+              markers: _buildMarkers(spotLatLng, shotLatLng),
+              polylines: _buildPolylines(spotLatLng, shotLatLng, cs),
+              polygons: _buildPolygons(shotLatLng, capturedHeading),
+              zoomControlsEnabled: true,
+              scrollGesturesEnabled: true,
+              zoomGesturesEnabled: true,
+              rotateGesturesEnabled: true,
+              myLocationButtonEnabled: false,
+              compassEnabled: true,
+              gestureRecognizers: {
+                Factory<OneSequenceGestureRecognizer>(
+                  EagerGestureRecognizer.new,
+                ),
+              },
+            ),
       ),
     );
   }
 
+  /// ストリートビューの撮影位置 (なければ null)
+  LatLng? get _streetViewLatLng {
+    final latitude = widget.missionPoint.streetViewLatitude;
+    final longitude = widget.missionPoint.streetViewLongitude;
+    return latitude != null && longitude != null
+        ? LatLng(latitude, longitude)
+        : null;
+  }
+
   Set<Marker> _buildMarkers(LatLng spotLatLng, LatLng? shotLatLng) {
     final landmarkName = widget.missionPoint.name ?? 'ランドマーク';
-    final svLat = widget.missionPoint.streetViewLatitude;
-    final svLng = widget.missionPoint.streetViewLongitude;
-    final svLatLng =
-        svLat != null && svLng != null ? LatLng(svLat, svLng) : null;
+    final svLatLng = _streetViewLatLng;
 
     return {
       // ランドマーク: 赤ピン + 名前 InfoWindow (タップで詳細表示)
@@ -201,53 +215,10 @@ class _SpotResultMapState extends State<SpotResultMap> {
     };
   }
 
-  /// マップ準備完了後の処理
-  ///
-  /// ランドマークの InfoWindow を開き、全マーカーが収まるようカメラを調整する。
-  Future<void> _onMapReady(LatLng spotLatLng, LatLng? shotLatLng) async {
+  /// ランドマークの InfoWindow を開く
+  Future<void> _openLandmarkInfoWindow() async {
     await Future<void>.delayed(const Duration(milliseconds: 200));
-    if (!mounted || _controller == null) return;
-
-    // ランドマーク InfoWindow を自動展開
-    await _controller!.showMarkerInfoWindow(const MarkerId('landmark'));
-
-    // 全マーカーが収まるようにカメラを調整
-    final svLat = widget.missionPoint.streetViewLatitude;
-    final svLng = widget.missionPoint.streetViewLongitude;
-    final allPoints = [
-      spotLatLng,
-      if (shotLatLng != null) shotLatLng,
-      if (svLat != null && svLng != null) LatLng(svLat, svLng),
-    ];
-    await _fitBoundsToPoints(allPoints);
-  }
-
-  /// 複数座標がすべて収まるようにカメラを調整する
-  Future<void> _fitBoundsToPoints(List<LatLng> points) async {
-    if (points.isEmpty || _controller == null) return;
-
-    var swLat = points.first.latitude;
-    var swLng = points.first.longitude;
-    var neLat = points.first.latitude;
-    var neLng = points.first.longitude;
-    for (final p in points.skip(1)) {
-      swLat = math.min(swLat, p.latitude);
-      swLng = math.min(swLng, p.longitude);
-      neLat = math.max(neLat, p.latitude);
-      neLng = math.max(neLng, p.longitude);
-    }
-
-    // 零面積バウンズを防ぐ
-    const minSpan = 0.001;
-    final centerLat = (swLat + neLat) / 2;
-    final centerLng = (swLng + neLng) / 2;
-    final halfLat = math.max((neLat - swLat) / 2, minSpan / 2);
-    final halfLng = math.max((neLng - swLng) / 2, minSpan / 2);
-
-    final bounds = LatLngBounds(
-      southwest: LatLng(centerLat - halfLat, centerLng - halfLng),
-      northeast: LatLng(centerLat + halfLat, centerLng + halfLng),
-    );
-    await _controller!.animateCamera(CameraUpdate.newLatLngBounds(bounds, 60));
+    if (!mounted) return;
+    await _controller?.showMarkerInfoWindow(const MarkerId('landmark'));
   }
 }
