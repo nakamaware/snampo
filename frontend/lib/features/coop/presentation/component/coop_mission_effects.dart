@@ -249,7 +249,7 @@ class CoopMissionEffects extends HookConsumerWidget {
             : null;
       }),
     );
-    // 撮影中などで結果画面へ移る前でも、終了したら撮り忘れを知らせない
+    // 撮影中などで結果画面へ移る前でも、終了したらスポットの見逃しを知らせない
     useEffect(() {
       if (finished == null) return null;
       // provider の変更は、build が終わってから行う

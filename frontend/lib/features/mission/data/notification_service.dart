@@ -54,7 +54,7 @@ class LocalNotificationService implements INotificationService {
 
     const androidDetails = AndroidNotificationDetails(
       'spot_departure_channel',
-      'スポット離脱通知',
+      'スポット見逃し通知',
       channelDescription: 'スポットから撮影せずに離れた際のアラート通知',
       importance: Importance.high,
       priority: Priority.high,

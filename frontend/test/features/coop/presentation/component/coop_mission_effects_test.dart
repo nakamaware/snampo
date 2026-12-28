@@ -47,7 +47,7 @@ class _FinalDiscoveryStore extends CoopMissionStore {
   }
 }
 
-/// 撮り忘れの監視を止めた回数を数えるストア
+/// スポット見逃しの監視を止めた回数を数えるストア
 class _FakeProximityStore extends SpotProximityStoreNotifier {
   int stopCount = 0;
 
@@ -160,7 +160,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('ゲームが終了したら、結果画面へ移る前でも、撮り忘れの監視を止める', (tester) async {
+    testWidgets('ゲームが終了したら、結果画面へ移る前でも、スポット見逃しの監視を止める', (tester) async {
       await openMission(tester);
       ProviderScope.containerOf(
         tester.element(find.text('mission')),
