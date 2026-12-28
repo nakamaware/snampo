@@ -127,6 +127,7 @@ class _HistoryRouteMapState extends State<HistoryRouteMap> {
       padding: EdgeInsets.only(
         top: MediaQuery.paddingOf(context).top + MapTopBar.height,
       ),
+      myLocationButtonEnabled: false,
       polylines: {
         if (polylinePoints.isNotEmpty)
           Polyline(

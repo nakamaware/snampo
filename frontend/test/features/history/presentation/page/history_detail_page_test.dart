@@ -17,6 +17,8 @@ import 'package:snampo/features/history/presentation/page/history_detail_page.da
 import 'package:snampo/features/mission/presentation/component/photo_compare_viewer.dart';
 import 'package:snampo/features/mission/presentation/page/spot_result_page.dart';
 
+import '../../../../helper/fake_google_maps_platform.dart';
+
 class _NoRepository implements IHistoryRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
@@ -107,6 +109,14 @@ void main() {
       expect(find.text('根津神社'), findsOneWidget);
       expect(find.text('スポットまで 18.6 m　向き 左に14.0度'), findsOneWidget);
       expect(find.text('未発見'), findsWidgets);
+    });
+
+    testWidgets('地図に、使えない現在地ボタンを出さない', (tester) async {
+      final maps = FakeGoogleMapsPlatform.install();
+      await _pump(tester, _history());
+
+      expect(maps.createdMapIds, hasLength(1));
+      expect(maps.configuration.myLocationButtonEnabled, isFalse);
     });
 
     testWidgets('協力プレイでは、メンバーごとの発見数と撮った人を出す', (tester) async {
