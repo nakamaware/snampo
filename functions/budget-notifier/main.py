@@ -58,14 +58,30 @@ def notify_discord(cloud_event):
         ],
     }
 
-    response = requests.post(
-        WEBHOOK_URL,
-        json=message,
-        timeout=10,
-    )
+    # requests の例外の文には送り先の URL が入る。ログに残さないよう、文を使わず、連鎖もさせない
+    try:
+        response = requests.post(
+            WEBHOOK_URL,
+            json=message,
+            timeout=10,
+        )
+    except requests.exceptions.RequestException as e:
+        raise RuntimeError(f"Failed to send message to Discord: {type(e).__name__}") from None
 
-    if 200 <= response.status_code < 300:
-        print("Successfully sent message to Discord")
-    else:
-        print(f"Failed to send message to Discord: {response.status_code} {response.text}")
-        response.raise_for_status()
+    if not 200 <= response.status_code < 300:
+        reason = _error_reason(response)
+        raise RuntimeError(
+            f"Failed to send message to Discord: HTTP {response.status_code}{reason}"
+        )
+    print("Successfully sent message to Discord")
+
+
+def _error_reason(response):
+    """Discord のエラーの番号と文。JSON でない応答は、何が入るか分からないので出さない"""
+    try:
+        body = response.json()
+    except ValueError:
+        return ""
+    if not isinstance(body, dict):
+        return ""
+    return f" (code={body.get('code')}, message={body.get('message')})"

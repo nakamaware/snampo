@@ -30,3 +30,7 @@ ignore = [
     # スクリプト用途のため Docstring は不要
     "D",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# テストファイルではassert文の使用を許可、関数名に日本語を使用可能にする
+"tests/**/*.py" = ["S101", "N802"]
