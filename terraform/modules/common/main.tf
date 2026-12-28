@@ -287,12 +287,20 @@ locals {
       service_name    = "${var.project_name}-backend"
       service_account = "${var.project_name}-run@${var.project_id}.iam.gserviceaccount.com"
       container_specs = {
-        env = [
-          {
-            name  = "ENV"
-            value = var.project_env
-          }
-        ]
+        env = concat(
+          [
+            {
+              name  = "ENV"
+              value = var.project_env
+            }
+          ],
+          [
+            for level in var.backend_log_level[*] : {
+              name  = "LOG_LEVEL"
+              value = level
+            }
+          ],
+        )
         env_secret = [
           {
             name      = "GOOGLE_API_KEY"
