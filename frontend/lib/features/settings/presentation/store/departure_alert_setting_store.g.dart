@@ -8,16 +8,16 @@ part of 'departure_alert_setting_store.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// 撮り忘れの通知を出すか
+/// スポット見逃し通知を出すか
 
 @ProviderFor(DepartureAlertSettingStore)
 final departureAlertSettingStoreProvider =
     DepartureAlertSettingStoreProvider._();
 
-/// 撮り忘れの通知を出すか
+/// スポット見逃し通知を出すか
 final class DepartureAlertSettingStoreProvider
     extends $AsyncNotifierProvider<DepartureAlertSettingStore, bool> {
-  /// 撮り忘れの通知を出すか
+  /// スポット見逃し通知を出すか
   DepartureAlertSettingStoreProvider._()
     : super(
         from: null,
@@ -40,7 +40,7 @@ final class DepartureAlertSettingStoreProvider
 String _$departureAlertSettingStoreHash() =>
     r'9a88a2f39641979c93e5b2202dc48bc24ae6b6ec';
 
-/// 撮り忘れの通知を出すか
+/// スポット見逃し通知を出すか
 
 abstract class _$DepartureAlertSettingStore extends $AsyncNotifier<bool> {
   FutureOr<bool> build();

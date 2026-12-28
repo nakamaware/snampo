@@ -6,7 +6,7 @@ import 'package:snampo/features/settings/presentation/page/settings_page.dart';
 import '../fake_settings_database.dart';
 
 void main() {
-  testWidgets('撮り忘れの通知のスイッチを切り替えると、すぐに保存する', (tester) async {
+  testWidgets('スポット見逃し通知のスイッチを切り替えると、すぐに保存する', (tester) async {
     final database = FakeSettingsDatabase()..install();
     await tester.pumpWidget(
       const ProviderScope(

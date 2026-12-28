@@ -6,7 +6,7 @@ import 'package:snampo/core/di/storage_provider.dart';
 
 part 'departure_alert_setting_store.g.dart';
 
-/// 撮り忘れの通知を出すか
+/// スポット見逃し通知を出すか
 @Riverpod(keepAlive: true)
 class DepartureAlertSettingStore extends _$DepartureAlertSettingStore {
   @override

@@ -9,7 +9,7 @@ import 'package:snampo/core/domain/nickname.dart';
 import 'package:snampo/features/settings/presentation/store/departure_alert_setting_store.dart';
 import 'package:snampo/features/settings/presentation/store/nickname_store.dart';
 
-/// 設定画面 (ニックネーム / 撮り忘れの通知 / ライセンス / dev ビルドだけ App Check のデバッグトークン)
+/// 設定画面 (ニックネーム / スポット見逃し通知 / ライセンス / dev ビルドだけ App Check のデバッグトークン)
 class SettingsPage extends HookConsumerWidget {
   /// [SettingsPage] を作成する
   const SettingsPage({super.key});
@@ -75,7 +75,7 @@ class SettingsPage extends HookConsumerWidget {
   }
 }
 
-/// 撮り忘れの通知を出すかのスイッチ。切り替えたら、すぐに保存する
+/// スポット見逃し通知を出すかのスイッチ。切り替えたら、すぐに保存する
 class DepartureAlertSettingTile extends ConsumerWidget {
   /// [DepartureAlertSettingTile] を作成する
   const DepartureAlertSettingTile({super.key});
@@ -85,7 +85,7 @@ class DepartureAlertSettingTile extends ConsumerWidget {
     return SwitchListTile(
       contentPadding: EdgeInsets.zero,
       secondary: const Icon(Icons.notifications_outlined),
-      title: const Text('撮り忘れの通知'),
+      title: const Text('スポット見逃し通知'),
       subtitle: const Text('写真を撮らずにスポットから離れたときにお知らせします'),
       value: ref.watch(departureAlertSettingStoreProvider).value ?? true,
       onChanged:
