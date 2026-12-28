@@ -90,6 +90,7 @@ class HistoryRepository implements IHistoryRepository {
                   streetViewImagePath: path,
                   checkpointProgress: cp,
                   userPhotoPath: userPhotoPath,
+                  isCleared: cp?.hasResult ?? false,
                 ),
               );
         }
