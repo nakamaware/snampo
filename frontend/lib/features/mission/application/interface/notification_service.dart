@@ -4,11 +4,7 @@ abstract class INotificationService {
   Future<void> initialize();
 
   /// スポット見逃し通知を表示する
-  Future<void> showDepartureAlert({
-    required int id,
-    required String title,
-    required String body,
-  });
+  Future<void> showDepartureAlert({required int id, required String title});
 
   /// 指定IDの通知をキャンセルする
   Future<void> cancel(int id);

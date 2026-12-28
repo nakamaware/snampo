@@ -16,7 +16,7 @@ void showSpotDepartureSnackBar(
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              '$spotName を見逃していませんか？\n少し戻ると見つかるかもしれません。',
+              '$spotName を見逃していませんか？',
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             ),
           ),
