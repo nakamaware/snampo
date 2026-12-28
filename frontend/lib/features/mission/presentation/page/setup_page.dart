@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:go_router/go_router.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:snampo/core/domain/coordinate.dart';
 import 'package:snampo/core/domain/radius.dart';
 import 'package:snampo/features/mission/presentation/component/mission_settings_inputs.dart';
+import 'package:snampo/features/mission/presentation/component/start_solo_mission.dart';
 
 /// ミッションパラメータを設定するためのセットアップページウィジェット。
 class SetupPage extends StatefulWidget {
@@ -95,7 +96,7 @@ class _SliderWidgetState extends State<SliderWidget> {
 }
 
 /// ミッションを開始するための送信ボタンウィジェット。
-class SubmitButton extends StatelessWidget {
+class SubmitButton extends ConsumerWidget {
   /// [SubmitButton] ウィジェットを作成します。
   ///
   /// [radius] はミッションの検索半径です。
@@ -105,7 +106,7 @@ class SubmitButton extends StatelessWidget {
   final Radius radius;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final style = theme.textTheme.displayMedium!.copyWith(
       color: theme.colorScheme.onPrimary,
@@ -117,7 +118,7 @@ class SubmitButton extends StatelessWidget {
         foregroundColor: theme.colorScheme.onPrimary,
       ),
       onPressed: () {
-        context.push('/mission/random/${radius.meters}');
+        startSoloMission(context, ref, '/mission/random/${radius.meters}');
       },
       child: Padding(
         padding: const EdgeInsets.all(15),
@@ -128,12 +129,12 @@ class SubmitButton extends StatelessWidget {
 }
 
 /// 目的地を地図上で選択するウィジェット
-class DestinationPickerWidget extends HookWidget {
+class DestinationPickerWidget extends HookConsumerWidget {
   /// [DestinationPickerWidget] ウィジェットを作成します。
   const DestinationPickerWidget({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final smallTextStyle = theme.textTheme.displaySmall!.copyWith(
       color: theme.colorScheme.onPrimary,
@@ -162,7 +163,9 @@ class DestinationPickerWidget extends HookWidget {
               onPressed:
                   destination == null
                       ? null
-                      : () => context.push(
+                      : () => startSoloMission(
+                        context,
+                        ref,
                         '/mission/destination/'
                         '${destination.latitude}/${destination.longitude}',
                       ),
