@@ -20,6 +20,7 @@ class CameraPageArgs {
     required this.title,
     required this.referenceImageBase64,
     required this.onPhotoAccepted,
+    required this.onCompleted,
     this.loadingMessage = '採点中...',
     this.blockedReason,
   });
@@ -35,6 +36,11 @@ class CameraPageArgs {
   /// 完了するまでローディングを表示する。撮影を受け付けられなければ
   /// [PhotoRejectedException] を投げる (理由をそのまま表示する)。
   final Future<bool> Function(XFile file, double zoomLevel) onPhotoAccepted;
+
+  /// [onPhotoAccepted] が撮影を受け付けたあとに、カメラ画面を次の画面と入れ替える
+  ///
+  /// カメラ画面は自分では閉じない。閉じてから次の画面を開くと、間に前の画面が見えるため。
+  final VoidCallback onCompleted;
 
   /// [onPhotoAccepted] の完了を待つ間に表示する文言
   final String loadingMessage;
@@ -499,7 +505,7 @@ class _CameraPageState extends State<CameraPage> {
     await _controller?.resumePreview();
   }
 
-  /// 撮った写真で採点する。受け付けられたらカメラ画面を閉じる
+  /// 撮った写真で採点する。受け付けられたら次の画面へ進む
   Future<void> _submit(XFile file) async {
     final rootNavigator = Navigator.of(context, rootNavigator: true);
     var loadingVisible = false;
@@ -551,7 +557,7 @@ class _CameraPageState extends State<CameraPage> {
 
       if (isAccepted && mounted) {
         _isClosing = true;
-        Navigator.of(context).pop();
+        widget.args.onCompleted();
       }
     } finally {
       if (loadingVisible && rootNavigator.mounted) {
