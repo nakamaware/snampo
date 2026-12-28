@@ -23,7 +23,7 @@ void main() {
     );
     await tester.tap(find.text('離れる'));
     await tester.pumpAndSettle();
-    expect(find.text('Spot 1 を見逃していませんか？\n少し戻ると見つかるかもしれません。'), findsOneWidget);
+    expect(find.text('Spot 1 を見逃していませんか？'), findsOneWidget);
   }
 
   testWidgets('撮影ボタンを隠し続けないよう、8 秒たつと自動で閉じる', (tester) async {
@@ -62,7 +62,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('発見!'), findsNothing);
-    expect(find.text('Spot 1 を見逃していませんか？\n少し戻ると見つかるかもしれません。'), findsOneWidget);
+    expect(find.text('Spot 1 を見逃していませんか？'), findsOneWidget);
   });
 
   testWidgets('「閉じる」を押すと、すぐに閉じる', (tester) async {

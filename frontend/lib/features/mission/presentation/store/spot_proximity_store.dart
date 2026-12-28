@@ -168,7 +168,6 @@ class SpotProximityStoreNotifier extends _$SpotProximityStoreNotifier {
           .showDepartureAlert(
             id: _notificationId(index),
             title: '$spotName を見逃していませんか？',
-            body: '少し戻ると見つかるかもしれません。',
           ),
     );
     _syncTarget(ref.read(missionProgressStoreProvider(kind)).value);

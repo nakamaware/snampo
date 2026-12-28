@@ -48,7 +48,6 @@ class LocalNotificationService implements INotificationService {
   Future<void> showDepartureAlert({
     required int id,
     required String title,
-    required String body,
   }) async {
     await initialize();
 
@@ -65,12 +64,7 @@ class LocalNotificationService implements INotificationService {
       iOS: iosDetails,
     );
 
-    await _plugin.show(
-      id: id,
-      title: title,
-      body: body,
-      notificationDetails: details,
-    );
+    await _plugin.show(id: id, title: title, notificationDetails: details);
   }
 
   @override
