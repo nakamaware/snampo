@@ -32,7 +32,7 @@ class _FakeLocationService implements ILocationService {
 }
 
 class _FakeNotificationService implements INotificationService {
-  /// 表示中の通知 (ID → 本文)
+  /// 表示中の通知 (ID → タイトルと本文)
   final shown = <int, String>{};
 
   /// 表示した回数
@@ -54,7 +54,7 @@ class _FakeNotificationService implements INotificationService {
   }) async {
     if (shouldThrow) throw Exception('Notification error');
     showCount++;
-    shown[id] = body;
+    shown[id] = '$title\n$body';
   }
 
   @override
@@ -191,7 +191,7 @@ void main() {
 
         expect(alerts.single.spotIndex, 0);
         expect(alerts.single.spotName, 'Spot 1');
-        expect(notifications.shown[0], startsWith('Spot 1 から'));
+        expect(notifications.shown[0], 'Spot 1 を見逃していませんか？\n少し戻ると見つかるかもしれません。');
       });
     });
 
