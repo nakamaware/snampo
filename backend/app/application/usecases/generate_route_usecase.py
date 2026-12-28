@@ -217,7 +217,10 @@ class GenerateRouteUseCase:
                                 landmark=landmark,
                             )
                         )
-                        logger.info(f"Mission point {i} found at {image.metadata_coordinate}")
+                        logger.info(
+                            f"Mission point {i} found at {image.metadata_coordinate} "
+                            f"({image.metadata_coordinate.to_google_maps_url()})"
+                        )
                     except ExternalServiceValidationError:
                         logger.warning(f"No image available for mission point {i}")
                 else:
