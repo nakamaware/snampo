@@ -9,6 +9,12 @@ class _NoLocation implements ILocationService {
   @override
   Future<Coordinate> getCurrentPosition() async =>
       throw const LocationUnavailableException('disabled');
+
+  @override
+  Future<bool> isAvailable() async => false;
+
+  @override
+  Stream<Coordinate> getPositionStream() => const Stream.empty();
 }
 
 class _UnusedRepository implements IMissionRepository {

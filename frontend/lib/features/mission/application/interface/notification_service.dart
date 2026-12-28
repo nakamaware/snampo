@@ -1,0 +1,11 @@
+/// ローカル通知サービスの抽象インターフェース
+abstract class INotificationService {
+  /// 通知プラグインの初期化
+  Future<void> initialize();
+
+  /// スポット見逃し通知を表示する
+  Future<void> showDepartureAlert({required int id, required String title});
+
+  /// 指定IDの通知をキャンセルする
+  Future<void> cancel(int id);
+}

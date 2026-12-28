@@ -12,6 +12,7 @@ import 'package:snampo/features/coop/presentation/store/coop_room_streams.dart';
 import 'package:snampo/features/mission/presentation/page/spot_result_page.dart';
 import 'package:snampo/features/mission/presentation/store/mission_progress_store.dart';
 import 'package:snampo/features/mission/presentation/store/persisted_mission_provider.dart';
+import 'package:snampo/features/mission/presentation/store/spot_proximity_store.dart';
 
 /// 最後のスポットの結果画面の、閉じるボタンの文言
 const finalSpotCloseLabel = '結果を見る';
@@ -248,6 +249,18 @@ class CoopMissionEffects extends HookConsumerWidget {
             : null;
       }),
     );
+    // 撮影中などで結果画面へ移る前でも、終了したらスポットの見逃しを知らせない
+    useEffect(() {
+      if (finished == null) return null;
+      // provider の変更は、build が終わってから行う
+      Future(() {
+        if (!context.mounted) return;
+        ref
+            .read(spotProximityStoreProvider(MissionSessionKind.coop).notifier)
+            .stopMonitoring();
+      });
+      return null;
+    }, [finished != null]);
     final isCurrent = ModalRoute.of(context)?.isCurrent ?? false;
     final finalSpot = useRef(_FinalSpotPhase.notOpened);
     useEffect(() {

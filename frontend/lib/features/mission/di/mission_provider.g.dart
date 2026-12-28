@@ -530,3 +530,110 @@ final class ClearMissionProgressUseCaseProvider
 
 String _$clearMissionProgressUseCaseHash() =>
     r'70dac75f75b4788274b633c961864c2b01b137de';
+
+/// スポット接近・離脱評価ユースケースのプロバイダー
+
+@ProviderFor(evaluateSpotProximityUseCase)
+final evaluateSpotProximityUseCaseProvider =
+    EvaluateSpotProximityUseCaseProvider._();
+
+/// スポット接近・離脱評価ユースケースのプロバイダー
+
+final class EvaluateSpotProximityUseCaseProvider
+    extends
+        $FunctionalProvider<
+          EvaluateSpotProximityUseCase,
+          EvaluateSpotProximityUseCase,
+          EvaluateSpotProximityUseCase
+        >
+    with $Provider<EvaluateSpotProximityUseCase> {
+  /// スポット接近・離脱評価ユースケースのプロバイダー
+  EvaluateSpotProximityUseCaseProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'evaluateSpotProximityUseCaseProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$evaluateSpotProximityUseCaseHash();
+
+  @$internal
+  @override
+  $ProviderElement<EvaluateSpotProximityUseCase> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  EvaluateSpotProximityUseCase create(Ref ref) {
+    return evaluateSpotProximityUseCase(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(EvaluateSpotProximityUseCase value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<EvaluateSpotProximityUseCase>(value),
+    );
+  }
+}
+
+String _$evaluateSpotProximityUseCaseHash() =>
+    r'02baa4ff9757ce72041660e954c14aea1857a384';
+
+/// 通知サービスのプロバイダー (通知の初期化を 1 回で済ませるため、使い回す)
+
+@ProviderFor(notificationService)
+final notificationServiceProvider = NotificationServiceProvider._();
+
+/// 通知サービスのプロバイダー (通知の初期化を 1 回で済ませるため、使い回す)
+
+final class NotificationServiceProvider
+    extends
+        $FunctionalProvider<
+          INotificationService,
+          INotificationService,
+          INotificationService
+        >
+    with $Provider<INotificationService> {
+  /// 通知サービスのプロバイダー (通知の初期化を 1 回で済ませるため、使い回す)
+  NotificationServiceProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'notificationServiceProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$notificationServiceHash();
+
+  @$internal
+  @override
+  $ProviderElement<INotificationService> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  INotificationService create(Ref ref) {
+    return notificationService(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(INotificationService value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<INotificationService>(value),
+    );
+  }
+}
+
+String _$notificationServiceHash() =>
+    r'4f487538975ed5fa21e71bc368558a19d1e5982d';

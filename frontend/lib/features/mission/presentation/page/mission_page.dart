@@ -21,6 +21,7 @@ import 'package:snampo/features/mission/presentation/component/map_top_bar.dart'
 import 'package:snampo/features/mission/presentation/component/mission_error_view.dart';
 import 'package:snampo/features/mission/presentation/component/mission_loading_view.dart';
 import 'package:snampo/features/mission/presentation/component/mission_spot_sheet.dart';
+import 'package:snampo/features/mission/presentation/component/spot_departure_snack_bar.dart';
 import 'package:snampo/features/mission/presentation/component/suspend_mission_pop_scope.dart';
 import 'package:snampo/features/mission/presentation/page/camera_page.dart';
 import 'package:snampo/features/mission/presentation/page/spot_result_page.dart';
@@ -29,6 +30,7 @@ import 'package:snampo/features/mission/presentation/store/mission_progress_stor
 import 'package:snampo/features/mission/presentation/store/mission_sheet_layout_store.dart';
 import 'package:snampo/features/mission/presentation/store/mission_store.dart';
 import 'package:snampo/features/mission/presentation/store/persisted_mission_provider.dart';
+import 'package:snampo/features/mission/presentation/store/spot_proximity_store.dart';
 import 'package:snampo/features/mission/presentation/util/photo_rejected_exception.dart';
 import 'package:snampo/features/mission/presentation/util/polyline_util.dart';
 
@@ -128,6 +130,28 @@ class MissionPage extends HookConsumerWidget {
 
     final extension = this.extension;
     final missionAsyncValue = ref.watch(missionStoreProvider(_params));
+
+    // ミッションが決まったら監視を始めて、撮らずにスポットから離れたら知らせる。
+    // 画面を閉じたら監視を止める
+    final mission = missionAsyncValue.value;
+    useEffect(() {
+      if (mission == null) return null;
+      final proximityNotifier = ref.read(
+        spotProximityStoreProvider(kind).notifier,
+      );
+      final sub = proximityNotifier.alertEvents.listen((event) {
+        if (!context.mounted) return;
+        showSpotDepartureSnackBar(context, spotName: event.spotName);
+      });
+      // provider の変更は、build や dispose が終わってから行う
+      Future(() {
+        if (context.mounted) proximityNotifier.startMonitoring(mission);
+      });
+      return () {
+        sub.cancel();
+        Future(proximityNotifier.stopMonitoring);
+      };
+    }, [mission]);
 
     return missionAsyncValue.when(
       data: (missionInfo) {

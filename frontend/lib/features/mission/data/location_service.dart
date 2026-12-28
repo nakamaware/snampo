@@ -19,15 +19,41 @@ class LocationService implements ILocationService {
       position = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
       );
-    } on LocationServiceDisabledException catch (e) {
-      // Android で「位置情報の精度」の確認を断った場合もここに来る
-      throw LocationUnavailableException(e.toString());
-    } on PermissionDeniedException catch (e) {
+    } on Exception catch (e) {
+      if (!_isUnavailable(e)) rethrow;
       throw LocationUnavailableException(e.toString());
     }
-    return Coordinate(
-      latitude: position.latitude,
-      longitude: position.longitude,
-    );
+    return _toCoordinate(position);
   }
+
+  @override
+  Future<bool> isAvailable() async {
+    if (!await Geolocator.isLocationServiceEnabled()) return false;
+    final permission = await Geolocator.checkPermission();
+    return permission == LocationPermission.whileInUse ||
+        permission == LocationPermission.always;
+  }
+
+  /// 位置情報の変更を監視するストリームを取得する
+  @override
+  Stream<Coordinate> getPositionStream() {
+    const locationSettings = LocationSettings(
+      accuracy: LocationAccuracy.high,
+      distanceFilter: 5,
+    );
+    return Geolocator.getPositionStream(locationSettings: locationSettings)
+        .handleError(
+          (Object e) => throw LocationUnavailableException(e.toString()),
+          test: _isUnavailable,
+        )
+        .map(_toCoordinate);
+  }
+
+  /// 位置情報がオフか、権限がないか (Android で「位置情報の精度」の確認を断った場合も含む)
+  bool _isUnavailable(Object? error) =>
+      error is LocationServiceDisabledException ||
+      error is PermissionDeniedException;
+
+  Coordinate _toCoordinate(Position position) =>
+      Coordinate(latitude: position.latitude, longitude: position.longitude);
 }

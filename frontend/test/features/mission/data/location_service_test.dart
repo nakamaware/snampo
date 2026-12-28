@@ -11,6 +11,10 @@ class _FakeGeolocatorPlatform extends GeolocatorPlatform {
   @override
   Future<Position> getCurrentPosition({LocationSettings? locationSettings}) =>
       _result();
+
+  @override
+  Stream<Position> getPositionStream({LocationSettings? locationSettings}) =>
+      Stream.fromFuture(Future.sync(_result));
 }
 
 Position _position() => Position(
@@ -63,6 +67,35 @@ void main() {
       expect(
         LocationService().getCurrentPosition(),
         throwsA(isA<LocationUnavailableException>()),
+      );
+    });
+  });
+
+  group('LocationService.getPositionStream', () {
+    for (final error in const [
+      LocationServiceDisabledException(),
+      PermissionDeniedException('denied'),
+    ]) {
+      test('${error.runtimeType} は LocationUnavailableException にする', () {
+        GeolocatorPlatform.instance = _FakeGeolocatorPlatform(
+          () => throw error,
+        );
+
+        expect(
+          LocationService().getPositionStream(),
+          emitsError(isA<LocationUnavailableException>()),
+        );
+      });
+    }
+
+    test('ほかのエラーは、そのまま流す', () {
+      GeolocatorPlatform.instance = _FakeGeolocatorPlatform(
+        () => throw const PositionUpdateException('temporary'),
+      );
+
+      expect(
+        LocationService().getPositionStream(),
+        emitsError(isA<PositionUpdateException>()),
       );
     });
   });

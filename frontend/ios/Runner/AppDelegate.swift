@@ -13,6 +13,9 @@ import GoogleMaps
     }
     GMSServices.provideAPIKey(googleMapApiKey)
 
+    // アプリを開いている間も、スポット見逃し通知を表示する (flutter_local_notifications の設定)
+    UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
+
     GeneratedPluginRegistrant.register(with: self)
 
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
