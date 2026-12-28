@@ -124,7 +124,7 @@ void main() {
     store.alert();
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Spot 1 から離れています'), findsOneWidget);
+    expect(find.textContaining('Spot 1 を見逃していませんか？'), findsOneWidget);
 
     await closePage(tester);
   });
