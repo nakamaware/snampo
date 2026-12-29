@@ -6,9 +6,10 @@ import 'package:share_plus/share_plus.dart';
 import 'package:snampo/config.dart';
 import 'package:snampo/core/di/firebase_provider.dart';
 import 'package:snampo/core/domain/nickname.dart';
+import 'package:snampo/features/settings/presentation/store/departure_alert_setting_store.dart';
 import 'package:snampo/features/settings/presentation/store/nickname_store.dart';
 
-/// 設定画面 (ニックネーム / ライセンス / dev ビルドだけ App Check のデバッグトークン)
+/// 設定画面 (ニックネーム / スポット見逃し通知 / ライセンス / dev ビルドだけ App Check のデバッグトークン)
 class SettingsPage extends HookConsumerWidget {
   /// [SettingsPage] を作成する
   const SettingsPage({super.key});
@@ -56,6 +57,7 @@ class SettingsPage extends HookConsumerWidget {
             ),
           ),
           const Divider(height: 48),
+          const DepartureAlertSettingTile(),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.info_outline),
@@ -69,6 +71,27 @@ class SettingsPage extends HookConsumerWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// スポット見逃し通知を出すかのスイッチ。切り替えたら、すぐに保存する
+class DepartureAlertSettingTile extends ConsumerWidget {
+  /// [DepartureAlertSettingTile] を作成する
+  const DepartureAlertSettingTile({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      secondary: const Icon(Icons.notifications_outlined),
+      title: const Text('スポット見逃し通知'),
+      subtitle: const Text('写真を撮らずにスポットから離れたときにお知らせします'),
+      value: ref.watch(departureAlertSettingStoreProvider).value ?? true,
+      onChanged:
+          (enabled) => ref
+              .read(departureAlertSettingStoreProvider.notifier)
+              .save(enabled: enabled),
     );
   }
 }
