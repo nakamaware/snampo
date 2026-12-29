@@ -45,6 +45,12 @@ void main() {
     expect(enabledIn(await openApp()), isFalse);
   });
 
+  test('日がたってもオンに戻らないよう、期限を付けずに保存する', () async {
+    await openApp();
+
+    expect(database.rows[key], containsPair('expireAt', null));
+  });
+
   test('保存した値が壊れていたら、オンで上書きする', () async {
     for (final broken in ['{', '"off"', 'null']) {
       database.rows[key] = {'key': key, 'json': broken};

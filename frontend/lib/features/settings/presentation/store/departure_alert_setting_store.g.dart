@@ -38,7 +38,7 @@ final class DepartureAlertSettingStoreProvider
 }
 
 String _$departureAlertSettingStoreHash() =>
-    r'9a88a2f39641979c93e5b2202dc48bc24ae6b6ec';
+    r'9e2ee1996e2d9628b6a857a1108d039a4f6061d6';
 
 /// スポット見逃し通知を出すか
 

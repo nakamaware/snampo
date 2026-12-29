@@ -47,9 +47,13 @@ class FakeSettingsDatabase {
         final row = rows[values.single];
         return [if (row != null) row];
       case 'insert':
-        // 値は key, json, expireAt の順
+        // 値は key, json, expireAt の順。null の expireAt は入らない
         final key = values[0]! as String;
-        rows[key] = {'key': key, 'json': values[1], 'expireAt': values[2]};
+        rows[key] = {
+          'key': key,
+          'json': values[1],
+          'expireAt': values.elementAtOrNull(2),
+        };
         return 1;
       default:
         return null;
